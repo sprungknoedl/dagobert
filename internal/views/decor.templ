@@ -1,5 +1,7 @@
 package views
 
+import "github.com/sprungknoedl/dagobert/internal/assets"
+
 // The brand mark: an engraved portrait of an anthropomorphic Victorian duck
 // gentleman (top hat, monocle, tweed three-piece), a nod to Dagobert Duck.
 // Used in the rail at 32px, in empty states at 96-112px, and on the sign-in
@@ -18,7 +20,7 @@ package views
 // would trace to something far larger than these 18 kB. Stored at 320px for a
 // mark shown at 32px and 96-112px.
 templ medallion(class string) {
-	<img src="/public/assets/mark.webp" alt="" width="320" height="320" class={ "medallion " + class }/>
+	<img src={ assets.URL("mark.webp") } alt="" width="320" height="320" class={ "medallion " + class }/>
 }
 
 // rule — a plain hairline separator.

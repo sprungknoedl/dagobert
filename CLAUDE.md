@@ -50,7 +50,9 @@ server as templ fragments, using Unpoly: no single-page app, no JavaScript build
   `go:embed`). To change it, edit `internal/frontend/dagobert.css` instead, then run
   `make build-web`.
 - Files in `internal/assets/vendor/` are served as immutable (cached for a year, never
-  revalidated). Any content change needs a new versioned file name.
+  revalidated). Any content change needs a new versioned file name. Reference top-level files in
+  `internal/assets/` with `assets.URL(name)`, which adds a content hash so they're cached the same
+  way.
 - The MITRE ATT&CK JSON data isn't stored in git — run `./dagobert update` to download it before
   working on features that need it.
 - Config: every environment variable (OIDC, `MODULE_*`, `TIMESKETCH_*`, `DAGOBERT_WORKERS`) is

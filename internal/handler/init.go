@@ -290,7 +290,7 @@ func Run(cmd *cobra.Command, args []string) {
 	secured.Handle("/mcp", NewMcpHandler(db))
 
 	// static assets
-	router.Handle("GET /public/assets/", ServeDir("/public/assets/", assets.FS))
+	router.Handle("GET /public/assets/", Fingerprinted(ServeDir("/public/assets/", assets.FS)))
 	router.Handle("GET /public/assets/vendor/", Immutable(ServeDir("/public/assets/", assets.FS)))
 
 	// auth routes (unauthenticated)

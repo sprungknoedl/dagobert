@@ -9,8 +9,10 @@ import (
 	"os"
 	"runtime/debug"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/sprungknoedl/dagobert/internal/assets"
 	"github.com/sprungknoedl/dagobert/internal/views"
 )
 
@@ -56,6 +58,21 @@ func Recover(next http.Handler) http.Handler {
 func Immutable(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// Fingerprinted serves a top-level asset as immutable when its ?v= matches the
+// current content hash (see assets.URL). A stale hash, e.g. from a page loaded
+// before a deploy, gets the new content uncached rather than caching it under
+// the old URL.
+func Fingerprinted(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimPrefix(r.URL.Path, "/public/assets/")
+		if v := r.URL.Query().Get("v"); v != "" && v == assets.Hash(name) {
+			Immutable(next).ServeHTTP(w, r)
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
 }
