@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -18,15 +19,18 @@ type ACL struct {
 	enforcer *casbin.SyncedEnforcer
 }
 
-func NewACL(db *model.Store) *ACL {
+func newModel() cm.Model {
 	m := cm.NewModel()
 	m.AddDef("r", "r", "sub, obj, act")
 	m.AddDef("p", "p", "sub, obj, act")
 	m.AddDef("g", "g", "_, _")
 	m.AddDef("e", "e", "some(where (p.eft == allow))")
 	m.AddDef("m", "m", `(g(r.sub, p.sub) || p.sub == "*") && keyMatch(r.obj, p.obj) && (r.act == p.act || p.act == "*")`)
+	return m
+}
 
-	enforcer, err := casbin.NewSyncedEnforcer(m, db)
+func NewACL(db *model.Store) *ACL {
+	enforcer, err := casbin.NewSyncedEnforcer(newModel(), db)
 	if err != nil {
 		slog.Error("failed to init casbin enforcer", "err", err)
 		os.Exit(1)
@@ -34,6 +38,32 @@ func NewACL(db *model.Store) *ACL {
 
 	enforcer.EnableAutoSave(true)
 	return &ACL{db, enforcer}
+}
+
+// UserEnforcer copies the rules of uid, its roles and the public subject into
+// a request-scoped enforcer. Enforce scans every rule it holds, and list views
+// check every row, so the full enforcer would scan all users' grants per row.
+func (acl *ACL) UserEnforcer(uid string) (func(method, url string) (bool, error), error) {
+	roles, err := acl.enforcer.GetImplicitRolesForUser(uid)
+	if err != nil {
+		return nil, err
+	}
+	e, err := casbin.NewEnforcer(newModel())
+	if err != nil {
+		return nil, err
+	}
+	for _, sub := range append([]string{uid, "*"}, roles...) {
+		p, errP := acl.enforcer.GetFilteredPolicy(0, sub)
+		g, errG := acl.enforcer.GetFilteredGroupingPolicy(0, sub)
+		_, errAddP := e.AddPolicies(p)
+		_, errAddG := e.AddGroupingPolicies(g)
+		if err := errors.Join(errP, errG, errAddP, errAddG); err != nil {
+			return nil, err
+		}
+	}
+	return func(method, url string) (bool, error) {
+		return e.Enforce(uid, url, method)
+	}, nil
 }
 
 func (acl *ACL) Protect(next http.Handler) http.Handler {

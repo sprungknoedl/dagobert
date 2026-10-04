@@ -60,6 +60,17 @@ func (store *Store) ListEvents(cid string) ([]Event, error) {
 	return list, tx.Error
 }
 
+// ListFlaggedEvents returns the flagged events of a case without the
+// Assets/Indicators preloads, for the case summary's key events.
+func (store *Store) ListFlaggedEvents(cid string) ([]Event, error) {
+	list := []Event{}
+	tx := store.DB.
+		Where("case_id = ? AND flagged", cid).
+		Order("time asc").
+		Find(&list)
+	return list, tx.Error
+}
+
 func (store *Store) GetEvent(cid string, id string) (Event, error) {
 	obj := Event{}
 	tx := store.DB.

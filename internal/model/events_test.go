@@ -64,6 +64,30 @@ func TestListEventsOrder(t *testing.T) {
 	}
 }
 
+// TestListFlaggedEvents checks that only the case's flagged events come back,
+// in time order.
+func TestListFlaggedEvents(t *testing.T) {
+	db, close := setupDB()
+	defer close()
+
+	assert.Nil(t, db.SaveCase(Case{ID: "A", Name: "case A"}))
+	assert.Nil(t, db.SaveCase(Case{ID: "B", Name: "case B"}))
+	for i, s := range mixedTimes {
+		tm, err := time.Parse(time.RFC3339Nano, s)
+		assert.Nil(t, err)
+		assert.Nil(t, db.SaveEvent("A", Event{ID: s, Time: Time(tm), Flagged: i%2 == 1}, false))
+	}
+	assert.Nil(t, db.SaveEvent("B", Event{ID: "b1", Flagged: true}, false))
+
+	events, err := db.ListFlaggedEvents("A")
+	assert.Nil(t, err)
+	ids := []string{}
+	for _, ev := range events {
+		ids = append(ids, ev.ID)
+	}
+	assert.Equal(t, []string{mixedTimes[1], mixedTimes[3], mixedTimes[5]}, ids)
+}
+
 // TestUTCTimesMigration writes rows in the old RFC3339Nano format before
 // migration 047 and expects them rewritten to the new layout without losing
 // sub-millisecond precision.

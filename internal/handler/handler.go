@@ -442,6 +442,8 @@ func (h *Handler) Env(r *http.Request) views.Env {
 	valueLists, _ := h.Store.ListValueLists()
 	custom, _ := h.Store.ListCustomAttributes()
 
+	// built on first use, as JSON responses never check
+	var allowed func(method, url string) (bool, error)
 	return views.Env{
 		Route:            r.URL.Path,
 		Case:             kase,
@@ -449,7 +451,15 @@ func (h *Handler) Env(r *http.Request) views.Env {
 		ValueLists:       valueLists,
 		CustomAttributes: custom,
 		Allowed: func(method, url string) (string, bool) {
-			return url, h.ACL.Allowed(user.ID, url, method)
+			if allowed == nil {
+				var err error
+				if allowed, err = h.ACL.UserEnforcer(user.ID); err != nil {
+					slog.Error("failed to build user enforcer", "uid", user.ID, "err", err)
+					allowed = func(string, string) (bool, error) { return false, err }
+				}
+			}
+			ok, _ := allowed(method, url)
+			return url, ok
 		},
 	}
 }

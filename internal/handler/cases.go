@@ -636,12 +636,11 @@ func (h *Handler) CaseSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	events, err := h.Store.ListEvents(cid)
+	keyEvents, err := h.Store.ListFlaggedEvents(cid)
 	if err != nil {
 		Err(w, r, err)
 		return
-
 	}
 
-	Render(w, r, http.StatusOK, views.CasesSummary(h.Env(r), obj, events, assets, indicators), nil)
+	Render(w, r, http.StatusOK, views.CasesSummary(h.Env(r), obj, keyEvents, assets, indicators), nil)
 }

@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -156,5 +157,49 @@ func TestIsPagePath(t *testing.T) {
 	t.Run("nil routes accepts any safe relative path", func(t *testing.T) {
 		a := &Auth{}
 		assert.True(t, a.isPagePath("/anything"))
+	})
+}
+
+// TestUserEnforcer checks that the request-scoped enforcer answers like the
+// full one for read-only, regular, admin, unknown and anonymous users, inside
+// and outside their cases, and that it keeps the rules it was built with.
+func TestUserEnforcer(t *testing.T) {
+	urls := []string{"/", "/cases/", "/cases/switch", "/cases/new", "/settings/users/", "/auth/login", "/mcp",
+		"/cases/c0/", "/cases/c0/events/ev1", "/cases/c2/assets/a1", "/cases/c9/events/ev1", "/cases/c9/evidences/new"}
+	for _, role := range []string{"Read-Only", "User"} {
+		acl := NewACL(setupDB(t))
+		assert.Nil(t, acl.SaveUserRole("admin", "Administrator"))
+		for u, cases := range [][]string{{"c0", "c1"}, {"c1", "c2"}} {
+			uid := fmt.Sprintf("u%d", u)
+			assert.Nil(t, acl.SaveUserRole(uid, role))
+			assert.Nil(t, acl.SaveUserPermissions(uid, role, cases))
+		}
+		for _, uid := range []string{"u0", "u1", "admin", "nobody", ""} {
+			allowed, err := acl.UserEnforcer(uid)
+			assert.Nil(t, err)
+			for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodDelete} {
+				for _, url := range urls {
+					ok, err := allowed(method, url)
+					assert.Nil(t, err)
+					assert.Equal(t, acl.Allowed(uid, url, method), ok, "%s %s %s %s", role, uid, method, url)
+				}
+			}
+		}
+	}
+
+	t.Run("snapshot", func(t *testing.T) {
+		acl := NewACL(setupDB(t))
+		assert.Nil(t, acl.SaveUserRole("u0", "User"))
+		assert.Nil(t, acl.SaveUserPermissions("u0", "User", []string{"c0"}))
+		running, err := acl.UserEnforcer("u0")
+		assert.Nil(t, err)
+		assert.Nil(t, acl.SaveUserPermissions("u0", "User", nil))
+		fresh, err := acl.UserEnforcer("u0")
+		assert.Nil(t, err)
+
+		ok, _ := running(http.MethodGet, "/cases/c0/events/ev1")
+		assert.True(t, ok)
+		ok, _ = fresh(http.MethodGet, "/cases/c0/events/ev1")
+		assert.False(t, ok)
 	})
 }

@@ -35,7 +35,9 @@ func (h *Handler) Network(w http.ResponseWriter, r *http.Request) {
 
 	for _, ev := range events {
 		for i, x := range ev.Assets {
-			nodes[x.ID] = assetNode(env, x)
+			if _, ok := nodes[x.ID]; !ok {
+				nodes[x.ID] = assetNode(env, x)
+			}
 			for _, y := range ev.Assets[i+1:] {
 				link(views.Edge{From: min(x.ID, y.ID), To: max(x.ID, y.ID), Kind: "movement"})
 			}
@@ -44,7 +46,9 @@ func (h *Handler) Network(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			for _, y := range ev.Indicators {
-				nodes[y.ID] = indicatorNode(env, y)
+				if _, ok := nodes[y.ID]; !ok {
+					nodes[y.ID] = indicatorNode(env, y)
+				}
 				link(views.Edge{From: y.ID, To: x.ID, Kind: "observation"})
 			}
 		}

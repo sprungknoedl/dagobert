@@ -1,12 +1,14 @@
 package views
 
 import (
+	"cmp"
 	"encoding/json"
 	"github.com/sprungknoedl/dagobert/internal/model"
 	"github.com/sprungknoedl/dagobert/pkg/attck"
 	"github.com/sprungknoedl/dagobert/pkg/fp"
 	"github.com/sprungknoedl/dagobert/pkg/valid"
 	"iter"
+	"slices"
 	"strings"
 	"time"
 )
@@ -26,6 +28,7 @@ func techniques(mitre attck.KB, e model.Event) iter.Seq[attck.Technique] {
 }
 
 templ EventsMany(env Env, rows []model.Event, assets []model.Asset, indicators []model.Indicator, mitre attck.KB, comments map[string]int) {
+	{{ hl := highlighter(assets, indicators) }}
 	@layout() {
 		@list(env, "Timeline", navHideImport(), navPreButtons(eventsManyExtra(env))) {
 			<section id="histogram" class="text-xs" up-data={ histogramJSON(rows) }></section>
@@ -56,7 +59,7 @@ templ EventsMany(env Env, rows []model.Event, assets []model.Asset, indicators [
 								</td>
 								<td class="fixed-width value-2" data-search={ row.Event }>
 									<a href={ env.Route + row.ID } up-method="GET" up-layer="new drawer" up-accept-location={ env.Route }>
-										@highlightEvent(row, assets, indicators)
+										@templ.Raw(hl.Replace(row.Event))
 										<p>
 											for t := range techniques(mitre, row) {
 												<span class="badge badge-sm" title={ t.ID + " - " + t.Name }>{ t.ID }</span>
@@ -147,31 +150,27 @@ templ EventsOne(env Env, obj model.Event, assets []model.Asset, indicators []mod
 	}
 }
 
-func highlightEvent(ev model.Event, assets []model.Asset, indicators []model.Indicator) templ.Component {
-	html := templ.EscapeString(ev.Event)
-	// first highlight linked indicators, then any
-	for _, x := range ev.Indicators {
-		html = strings.ReplaceAll(html, x.Value, "<span class='font-mono font-semibold text-xs'>"+templ.EscapeString(x.Value)+"</span>")
-	}
+// highlighter HTML-escapes event text and wraps every asset name, asset
+// address and indicator value in a span, in one pass. Longer values go first,
+// since the replacer prefers earlier pairs: "www.evil.com" beats "evil.com".
+func highlighter(assets []model.Asset, indicators []model.Indicator) *strings.Replacer {
+	values := []string{}
 	for _, x := range indicators {
-		html = strings.ReplaceAll(html, x.Value, "<span class='font-mono font-semibold text-xs'>"+templ.EscapeString(x.Value)+"</span>")
-	}
-
-	// first highlight linked assets, then any
-	for _, x := range ev.Assets {
-		html = strings.ReplaceAll(html, x.Name, "<span class='font-mono font-semibold text-xs'>"+templ.EscapeString(x.Name)+"</span>")
-		if x.Addr != "" {
-			html = strings.ReplaceAll(html, x.Addr, "<span class='font-mono font-semibold text-xs'>"+templ.EscapeString(x.Addr)+"</span>")
-		}
+		values = append(values, x.Value)
 	}
 	for _, x := range assets {
-		html = strings.ReplaceAll(html, x.Name, "<span class='font-mono font-semibold text-xs'>"+templ.EscapeString(x.Name)+"</span>")
-		if x.Addr != "" {
-			html = strings.ReplaceAll(html, x.Addr, "<span class='font-mono font-semibold text-xs'>"+templ.EscapeString(x.Addr)+"</span>")
-		}
+		values = append(values, x.Name, x.Addr)
 	}
+	values = slices.DeleteFunc(values, func(v string) bool { return v == "" })
+	slices.SortStableFunc(values, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
 
-	return templ.Raw(html)
+	pairs := []string{}
+	for _, v := range values {
+		pairs = append(pairs, v, "<span class='font-mono font-semibold text-xs'>"+templ.EscapeString(v)+"</span>")
+	}
+	// the escapes of html.EscapeString, which templ.EscapeString uses
+	pairs = append(pairs, "&", "&amp;", "'", "&#39;", "<", "&lt;", ">", "&gt;", `"`, "&#34;")
+	return strings.NewReplacer(pairs...)
 }
 
 templ eventsManyExtra(env Env) {
