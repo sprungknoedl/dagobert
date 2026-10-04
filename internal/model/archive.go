@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/sprungknoedl/dagobert/pkg/fp"
 )
@@ -65,7 +66,7 @@ func (store *Store) ExportCaseArchive(cid string) (CaseArchive, error) {
 		return CaseArchive{}, err
 	}
 
-	// ListEvents preloads the Assets/Indicators associations (GetCaseFull does
+	// ListEvents loads the Assets/Indicators associations (GetCaseFull does
 	// not nest-preload them), which we need to project the join id lists.
 	events, err := store.ListEvents(cid)
 	if err != nil {
@@ -305,6 +306,13 @@ func (store *Store) existingIDs(table string, ids []string) ([]string, error) {
 		return nil, nil
 	}
 	var found []string
-	err := store.DB.Table(table).Where("id IN ?", ids).Pluck("id", &found).Error
-	return found, err
+	// chunked to stay below SQLite's 32766 variable limit
+	for chunk := range slices.Chunk(ids, 10000) {
+		var part []string
+		if err := store.DB.Table(table).Where("id IN ?", chunk).Pluck("id", &part).Error; err != nil {
+			return nil, err
+		}
+		found = append(found, part...)
+	}
+	return found, nil
 }

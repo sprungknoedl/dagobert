@@ -24,6 +24,20 @@ type Event struct {
 	Indicators []Indicator `gorm:"many2many:event_indicators;"`
 }
 
+// EventAsset and EventIndicator are rows of the many2many link tables, used
+// by ListEvents to join the linked records without Preload.
+type EventAsset struct {
+	EventID string
+	AssetID string
+	Asset   Asset
+}
+
+type EventIndicator struct {
+	EventID     string
+	IndicatorID string
+	Indicator   Indicator
+}
+
 func (e Event) HasAsset(aid string) bool {
 	return slices.ContainsFunc(e.Assets, func(x Asset) bool { return x.ID == aid })
 }
@@ -49,15 +63,41 @@ func (store *Store) ListEventTechniques(cid string) ([]Event, error) {
 	return list, tx.Error
 }
 
+// ListEvents loads the links with one join query per association instead of
+// Preload, which binds every event id and fails above SQLite's 32766 variable
+// limit.
 func (store *Store) ListEvents(cid string) ([]Event, error) {
 	list := []Event{}
-	tx := store.DB.
-		Preload("Assets").
-		Preload("Indicators").
-		Where("case_id = ?", cid).
-		Order("time asc").
-		Find(&list)
-	return list, tx.Error
+	if err := store.DB.Where("case_id = ?", cid).Order("time asc").Find(&list).Error; err != nil {
+		return nil, err
+	}
+
+	ids := store.DB.Model(&Event{}).Select("id").Where("case_id = ?", cid)
+	// the computed read-only fields are no columns of the joined tables and are thus omitted
+	assets := []EventAsset{}
+	if err := store.DB.Joins("Asset", store.DB.Omit("FirstSeen", "LastSeen", "Events")).
+		Where("event_id IN (?)", ids).
+		Find(&assets).Error; err != nil {
+		return nil, err
+	}
+	indicators := []EventIndicator{}
+	if err := store.DB.Joins("Indicator", store.DB.Omit("FirstSeen", "LastSeen", "Events", "OtherCases")).
+		Where("event_id IN (?)", ids).
+		Find(&indicators).Error; err != nil {
+		return nil, err
+	}
+
+	pos := make(map[string]int, len(list))
+	for i, ev := range list {
+		pos[ev.ID] = i
+	}
+	for _, l := range assets {
+		list[pos[l.EventID]].Assets = append(list[pos[l.EventID]].Assets, l.Asset)
+	}
+	for _, l := range indicators {
+		list[pos[l.EventID]].Indicators = append(list[pos[l.EventID]].Indicators, l.Indicator)
+	}
+	return list, nil
 }
 
 // ListFlaggedEvents returns the flagged events of a case without the

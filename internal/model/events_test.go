@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
@@ -126,4 +127,61 @@ func TestUTCTimesMigration(t *testing.T) {
 	var login *string
 	assert.Nil(t, db.DB.Raw("SELECT last_login || '' FROM users WHERE id = 'u1'").Scan(&login).Error)
 	assert.Nil(t, login)
+}
+
+// manyEvents is one more event than SQLite's 32766 bound-variable limit.
+const manyEvents = 32767
+
+// TestListEventsLarge saves more events than SQLite accepts bound variables in
+// one statement, each linked to an asset and an indicator, and expects the
+// whole timeline back with its links.
+func TestListEventsLarge(t *testing.T) {
+	db, close := setupDB()
+	defer close()
+
+	assert.Nil(t, db.SaveCase(Case{ID: "A", Name: "case A"}))
+	assert.Nil(t, db.SaveAsset("A", Asset{ID: "a1", Name: "host"}))
+	assert.Nil(t, db.SaveIndicator("A", Indicator{ID: "i1", Value: "1.2.3.4"}, false))
+
+	events := make([]Event, manyEvents)
+	assets := make([]map[string]any, manyEvents)
+	indicators := make([]map[string]any, manyEvents)
+	for i := range events {
+		id := strconv.Itoa(i)
+		events[i] = Event{ID: id, CaseID: "A"}
+		assets[i] = map[string]any{"event_id": id, "asset_id": "a1"}
+		indicators[i] = map[string]any{"event_id": id, "indicator_id": "i1"}
+	}
+	assert.Nil(t, db.DB.Omit("Assets", "Indicators").CreateInBatches(events, 1000).Error)
+	assert.Nil(t, db.DB.Table("event_assets").CreateInBatches(assets, 1000).Error)
+	assert.Nil(t, db.DB.Table("event_indicators").CreateInBatches(indicators, 1000).Error)
+
+	list, err := db.ListEvents("A")
+	assert.Nil(t, err)
+	assert.Len(t, list, manyEvents)
+	for _, ev := range list {
+		if len(ev.Assets) != 1 || ev.Assets[0].Name != "host" || len(ev.Indicators) != 1 || ev.Indicators[0].Value != "1.2.3.4" {
+			t.Fatalf("event %s lost its links: %+v", ev.ID, ev)
+		}
+	}
+}
+
+// TestExistingIDsLarge checks the archive import collision check with more ids
+// than SQLite accepts bound variables in one statement.
+func TestExistingIDsLarge(t *testing.T) {
+	db, close := setupDB()
+	defer close()
+
+	events := make([]Event, manyEvents)
+	ids := make([]string, manyEvents+1)
+	for i := range events {
+		events[i] = Event{ID: strconv.Itoa(i), CaseID: "A"}
+		ids[i] = events[i].ID
+	}
+	ids[manyEvents] = "missing"
+	assert.Nil(t, db.DB.Omit("Assets", "Indicators").CreateInBatches(events, 1000).Error)
+
+	found, err := db.existingIDs("events", ids)
+	assert.Nil(t, err)
+	assert.Len(t, found, manyEvents)
 }
