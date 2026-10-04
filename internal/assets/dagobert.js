@@ -386,13 +386,13 @@ up.compiler('textarea[data-markdown]', (textarea) => {
         mode: 'ir',
         lang: 'en_US',
         icon: null, // toolbar is hidden; skips loading dist/js/icons/*.js
-        cdn: '/public/assets/vditor-3.11.2',
+        cdn: '/public/assets/vendor/vditor-3.11.2',
         value: textarea.value,
         toolbar: [],
         cache: { enable: false },
         preview: {
             hljs: { enable: false },
-            theme: { current: 'dagobert', path: '/public/assets/vditor-3.11.2/dist/css/content-theme' },
+            theme: { current: 'dagobert', path: '/public/assets/vendor/vditor-3.11.2/dist/css/content-theme' },
         },
         // a floor only; CSS grows the editor into whatever room the drawer has
         // spare, see .form-control:has(> .vditor)
@@ -616,7 +616,7 @@ up.compiler('#mynetwork', (elem, data) => {
 
     let network = null;
     let watchers = [];
-    loadScript('/public/assets/vis-network-10.1.0.min.js', () => window.vis && window.vis.Network).then(() => {
+    loadScript('/public/assets/vendor/vis-network-10.1.0.min.js', () => window.vis && window.vis.Network).then(() => {
         const c = graphPalette(elem);
         const nodesDS = new vis.DataSet(graphNodes(data.nodes, c));
         const edgesDS = new vis.DataSet(graphEdges(data.edges, c));
@@ -762,7 +762,7 @@ function setGraphFrozen(btn, frozen) {
 // vis-timeline is loaded on demand. A plain drag selects a time range that
 // filters the #list table; Shift+drag is left to vis's own pan.
 up.compiler('#histogram', (elem, data) => {
-    loadScript('/public/assets/vis-timeline-8.5.1.min.js', () => window.vis && window.vis.Graph2d).then(() => {
+    loadScript('/public/assets/vendor/vis-timeline-8.5.1.min.js', () => window.vis && window.vis.Graph2d).then(() => {
         const options = {
             style: "bar",
             barChart: { align: "center" },

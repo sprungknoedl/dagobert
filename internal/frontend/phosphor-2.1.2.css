@@ -1,8 +1,8 @@
 @font-face {
   font-family: "Phosphor";
   src:
-    url("/public/assets/phosphor-2.1.2.woff2") format("woff2"),
-    url("/public/assets/phosphor-2.1.2.ttf") format("truetype");
+    url("/public/assets/vendor/phosphor-2.1.2.woff2") format("woff2"),
+    url("/public/assets/vendor/phosphor-2.1.2.ttf") format("truetype");
   font-weight: normal;
   font-style: normal;
   font-display: block;

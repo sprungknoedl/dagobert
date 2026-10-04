@@ -291,6 +291,7 @@ func Run(cmd *cobra.Command, args []string) {
 
 	// static assets
 	router.Handle("GET /public/assets/", ServeDir("/public/assets/", assets.FS))
+	router.Handle("GET /public/assets/vendor/", Immutable(ServeDir("/public/assets/", assets.FS)))
 
 	// auth routes (unauthenticated)
 	router.HandleFunc("GET /auth/login", a.LoginLocal)

@@ -51,6 +51,15 @@ func Recover(next http.Handler) http.Handler {
 	})
 }
 
+// Immutable lets browsers cache responses for a year without revalidating.
+// Only use it for files whose name changes whenever their content does.
+func Immutable(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		next.ServeHTTP(w, r)
+	})
+}
+
 // SecurityHeaders sets baseline hardening headers on every response: deny
 // framing (clickjacking), stop content-type sniffing (matters for the served
 // evidence and malware files), keep the Referer from leaking to other
