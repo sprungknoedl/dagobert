@@ -5,7 +5,7 @@ import "github.com/sprungknoedl/dagobert/internal/model"
 templ ReportsDialog(env Env, rows []model.ReportTemplate) {
 	@layout() {
 		<main>
-			<form method="post" action={ "/cases/" + env.Case.ID + "/render" }>
+			<form method="post" action={ "/cases/" + env.Case.ID + "/render" } data-download>
 				<h3 class="text-lg font-bold">Select report template</h3>
 				@hiddenField("CaseID", env.Case.ID)
 				@fieldset("Template") {

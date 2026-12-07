@@ -232,6 +232,28 @@ up.compiler('[data-theme-toggle]', (btn) => {
     });
 });
 
+// Submits a form whose response is a file download via fetch, so the overlay
+// can be closed only when the download succeeded. Errors are rendered into the
+// root layer's #errors like any other failed request. Report dialog.
+up.compiler('form[data-download]', (form) => {
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const res = await fetch(form.action, { method: 'POST', body: new FormData(form) });
+        if (!res.ok) {
+            up.render({ target: '#errors', layer: 'root', document: await res.text() });
+            return;
+        }
+
+        const disposition = res.headers.get('Content-Disposition') || '';
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(await res.blob());
+        a.download = disposition.match(/filename="(.+)"/)?.[1] || '';
+        a.click();
+        URL.revokeObjectURL(a.href);
+        up.layer.dismiss();
+    });
+});
+
 up.compiler('[data-remove-self]', (el) => {
     el.addEventListener('click', () => el.remove());
 });
