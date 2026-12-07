@@ -146,7 +146,7 @@ func (t Time) MarshalJSON() ([]byte, error) {
 	return json.Marshal(time.Time(t).Format(time.RFC3339Nano))
 }
 
-func (t *Time) Scan(src interface{}) (err error) {
+func (t *Time) Scan(src any) (err error) {
 	switch src := src.(type) {
 	case string:
 		if src == "" {
@@ -212,7 +212,7 @@ func (d Date) MarshalJSON() ([]byte, error) {
 	return json.Marshal(time.Time(d).Format("2006-01-02"))
 }
 
-func (d *Date) Scan(src interface{}) (err error) {
+func (d *Date) Scan(src any) (err error) {
 	switch src := src.(type) {
 	case string:
 		if src == "" {

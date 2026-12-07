@@ -89,7 +89,7 @@ func (acl *ACL) Protect(next http.Handler) http.Handler {
 }
 
 // Enforce decides whether a "subject" can access a "object" with the operation "action", input parameters are usually: (sub, obj, act).
-func (acl *ACL) Enforce(rvals ...interface{}) (bool, error) {
+func (acl *ACL) Enforce(rvals ...any) (bool, error) {
 	return acl.enforcer.Enforce(rvals...)
 }
 

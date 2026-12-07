@@ -113,8 +113,8 @@ func (store *Store) GetUserPermissions(uid string) ([]string, error) {
 
 	cases := make([]string, 0, len(list))
 	for _, row := range list {
-		if strings.HasPrefix(row.V1, "/cases/") {
-			kase, _, _ := strings.Cut(strings.TrimPrefix(row.V1, "/cases/"), "/")
+		if after, ok := strings.CutPrefix(row.V1, "/cases/"); ok {
+			kase, _, _ := strings.Cut(after, "/")
 			cases = append(cases, kase)
 		}
 	}

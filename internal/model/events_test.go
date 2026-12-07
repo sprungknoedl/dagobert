@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -51,10 +52,10 @@ func TestListEventsOrder(t *testing.T) {
 	defer close()
 
 	assert.Nil(t, db.SaveCase(Case{ID: "A", Name: "case A"}))
-	for i := len(mixedTimes) - 1; i >= 0; i-- {
-		tm, err := time.Parse(time.RFC3339Nano, mixedTimes[i])
+	for _, mixedTime := range slices.Backward(mixedTimes) {
+		tm, err := time.Parse(time.RFC3339Nano, mixedTime)
 		assert.Nil(t, err)
-		assert.Nil(t, db.SaveEvent("A", Event{ID: mixedTimes[i], Time: Time(tm)}, false))
+		assert.Nil(t, db.SaveEvent("A", Event{ID: mixedTime, Time: Time(tm)}, false))
 	}
 
 	events, err := db.ListEvents("A")
@@ -105,8 +106,8 @@ func TestUTCTimesMigration(t *testing.T) {
 	assert.Nil(t, m.Migrate(46))
 
 	assert.Nil(t, db.DB.Exec("INSERT INTO cases (id, name, closed, classification, severity, outcome, summary) VALUES ('A', 'case A', false, '', '', '', '')").Error)
-	for i := len(mixedTimes) - 1; i >= 0; i-- {
-		assert.Nil(t, db.DB.Exec("INSERT INTO events (id, case_id, time, type, event, raw, flagged) VALUES (?, 'A', ?, '', '', '', false)", mixedTimes[i], mixedTimes[i]).Error)
+	for _, mixedTime := range slices.Backward(mixedTimes) {
+		assert.Nil(t, db.DB.Exec("INSERT INTO events (id, case_id, time, type, event, raw, flagged) VALUES (?, 'A', ?, '', '', '', false)", mixedTime, mixedTime).Error)
 	}
 	assert.Nil(t, db.DB.Exec("INSERT INTO users (id, name, login, email, role, last_login) VALUES ('u1', 'u1', 'u1', 'u1', '', NULL)").Error)
 

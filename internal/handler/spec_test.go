@@ -86,8 +86,7 @@ func TestOpenAPISpecDrift(t *testing.T) {
 
 		goFields := map[string]bool{}
 		rt := reflect.TypeOf(schemaModels[name])
-		for i := 0; i < rt.NumField(); i++ {
-			f := rt.Field(i)
+		for f := range rt.Fields() {
 			if f.Tag.Get("json") == "-" {
 				continue
 			}

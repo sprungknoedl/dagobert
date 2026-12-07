@@ -386,7 +386,7 @@ func Decode[T any](db *model.Store, r *http.Request, dst T, validator func(T, mo
 	}
 
 	decoder := form.NewDecoder()
-	decoder.RegisterCustomTypeFunc(func(vals []string) (interface{}, error) {
+	decoder.RegisterCustomTypeFunc(func(vals []string) (any, error) {
 		if len(vals) == 0 || vals[0] == "" {
 			return model.Time{}, nil
 		}
@@ -396,7 +396,7 @@ func Decode[T any](db *model.Store, r *http.Request, dst T, validator func(T, mo
 		}
 		return t, nil
 	}, model.Time{})
-	decoder.RegisterCustomTypeFunc(func(vals []string) (interface{}, error) {
+	decoder.RegisterCustomTypeFunc(func(vals []string) (any, error) {
 		if len(vals) == 0 || vals[0] == "" {
 			return model.Date{}, nil
 		}

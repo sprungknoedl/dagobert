@@ -65,8 +65,7 @@ func (h *Handler) ReportTemplateSave(w http.ResponseWriter, r *http.Request) {
 
 	new := dto.ID == "new"
 	if err := resolveReportTemplateFile(h.Store, dto, new, fr, fh); err != nil {
-		var terr templateError
-		if errors.As(err, &terr) {
+		if _, ok := errors.AsType[templateError](err); ok {
 			Warn(w, r, err) // invalid template: user error, not a server fault
 		} else {
 			Err(w, r, err)

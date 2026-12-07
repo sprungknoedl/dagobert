@@ -36,8 +36,7 @@ func TestResolveReportFileReject(t *testing.T) {
 	dto := model.ReportTemplate{ID: "new", Name: "broken.docx"}
 	err := resolveReportTemplateFile(nil, dto, true, f, &multipart.FileHeader{Filename: "broken.docx", Size: size})
 
-	var terr templateError
-	if !errors.As(err, &terr) {
+	if _, ok := errors.AsType[templateError](err); !ok {
 		t.Fatalf("got %v, want templateError", err)
 	}
 	// a rejected brand-new upload must not leave the broken file behind
