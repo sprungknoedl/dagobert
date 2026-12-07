@@ -25,7 +25,31 @@ import (
 	"github.com/sprungknoedl/dagobert/pkg/timesketch"
 )
 
+// timerThresholds reads the deadline-timer color thresholds from the
+// environment: a timer turns warning at or below the first value and danger at
+// or below the second.
+func timerThresholds(getenv func(string) string) (warning, danger time.Duration, err error) {
+	warning, err = time.ParseDuration(cmp.Or(getenv("DAGOBERT_TIMER_WARNING"), "24h"))
+	if err != nil {
+		return 0, 0, fmt.Errorf("DAGOBERT_TIMER_WARNING: %w", err)
+	}
+	danger, err = time.ParseDuration(cmp.Or(getenv("DAGOBERT_TIMER_DANGER"), "1h"))
+	if err != nil {
+		return 0, 0, fmt.Errorf("DAGOBERT_TIMER_DANGER: %w", err)
+	}
+	if danger >= warning {
+		return 0, 0, errors.New("DAGOBERT_TIMER_DANGER must be shorter than DAGOBERT_TIMER_WARNING")
+	}
+	return warning, danger, nil
+}
+
 func Run(cmd *cobra.Command, args []string) {
+	timerWarning, timerDanger, err := timerThresholds(os.Getenv)
+	if err != nil {
+		slog.Error("invalid timer configuration", "err", err)
+		return
+	}
+
 	// --------------------------------------
 	// Database
 	// --------------------------------------
@@ -118,7 +142,7 @@ func Run(cmd *cobra.Command, args []string) {
 	secured.HandleFunc("POST /auth/changepassword", a.ChangePassword)
 
 	// dashboard
-	h := &Handler{Store: db, ACL: acl, Mitre: mitre, Timesketch: ts}
+	h := &Handler{Store: db, ACL: acl, Mitre: mitre, Timesketch: ts, TimerWarning: timerWarning, TimerDanger: timerDanger}
 	secured.HandleFunc("GET /dashboard", h.Dashboard)
 
 	// cases

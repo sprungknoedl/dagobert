@@ -17,8 +17,8 @@ import (
 )
 
 var taskCSV = views.CSVSpec{
-	Columns: []string{"ID", "Type", "Task", "Done", "Owner", "Due Date", "Custom"},
-	Sample:  []string{"", "Analysis", "A fictional task created from the CSV import sample.", "false", "", "2024-01-01T00:00:00Z", ""},
+	Columns: []string{"ID", "Type", "Task", "Done", "Owner", "Due Date", "Custom", "Timer"},
+	Sample:  []string{"", "Analysis", "A fictional task created from the CSV import sample.", "false", "", "2024-01-01T00:00:00Z", "", "false"},
 }
 
 // resolveOwnerID validates the submitted owner id, if any, against assignable
@@ -77,6 +77,7 @@ func (h *Handler) TaskExport(w http.ResponseWriter, r *http.Request) {
 			e.Owner.Login,
 			e.DateDue.Format(time.RFC3339),
 			e.Custom.JSON(),
+			strconv.FormatBool(e.Timer),
 		})
 	}
 
@@ -109,6 +110,11 @@ func (h *Handler) TaskImport(w http.ResponseWriter, r *http.Request) {
 			return valid.ValidationError{"DateDue": valid.Condition{Name: "DateDue", Invalid: true, Message: err.Error()}}
 		}
 
+		timer, err := strconv.ParseBool(cmp.Or(rec[7], "false"))
+		if err != nil {
+			return valid.ValidationError{"Timer": valid.Condition{Name: "Timer", Invalid: true, Message: err.Error()}}
+		}
+
 		var custom model.Custom
 		if err := custom.Scan(rec[6]); err != nil {
 			return valid.ValidationError{"Custom": valid.Condition{Name: "Custom", Invalid: true, Message: err.Error()}}
@@ -127,6 +133,7 @@ func (h *Handler) TaskImport(w http.ResponseWriter, r *http.Request) {
 			Type:    rec[1],
 			Task:    rec[2],
 			Done:    done, // 3
+			Timer:   timer,
 			OwnerID: ownerID,
 			DateDue: model.Time(datedue), // 5
 			CaseID:  cid,

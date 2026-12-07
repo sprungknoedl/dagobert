@@ -223,6 +223,7 @@ components:
         Type: { type: string }
         Task: { type: string }
         Done: { type: boolean }
+        Timer: { type: boolean, description: Show a countdown to DateDue in the case's deadline bar until the task is done. }
         OwnerID:
           type: [string, "null"]
           description: Owner user ID; optional.

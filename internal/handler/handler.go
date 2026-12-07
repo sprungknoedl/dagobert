@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/go-playground/form/v4"
@@ -434,6 +435,11 @@ type Handler struct {
 	ACL        *auth.ACL
 	Mitre      *attck.KB
 	Timesketch *timesketch.Client
+
+	// TimerWarning and TimerDanger are the remaining-time thresholds at which a
+	// deadline timer changes color.
+	TimerWarning time.Duration
+	TimerDanger  time.Duration
 }
 
 func (h *Handler) Env(r *http.Request) views.Env {
@@ -441,6 +447,17 @@ func (h *Handler) Env(r *http.Request) views.Env {
 	user := GetUser(r)
 	valueLists, _ := h.Store.ListValueLists()
 	custom, _ := h.Store.ListCustomAttributes()
+
+	// open timers of the case, nearest deadline first, for the deadline bar
+	var timers []model.Task
+	if kase.ID != "" && !kase.IsTemplate {
+		tasks, _ := h.Store.ListTasks(kase.ID)
+		for _, t := range tasks {
+			if t.Timer && !t.Done && !t.DateDue.IsZero() {
+				timers = append(timers, t)
+			}
+		}
+	}
 
 	// built on first use, as JSON responses never check
 	var allowed func(method, url string) (bool, error)
@@ -450,6 +467,9 @@ func (h *Handler) Env(r *http.Request) views.Env {
 		User:             user,
 		ValueLists:       valueLists,
 		CustomAttributes: custom,
+		Timers:           timers,
+		TimerWarning:     h.TimerWarning,
+		TimerDanger:      h.TimerDanger,
 		Allowed: func(method, url string) (string, bool) {
 			if allowed == nil {
 				var err error

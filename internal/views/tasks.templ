@@ -7,6 +7,97 @@ import (
 	"time"
 )
 
+// timerState is the chip color state of a timer: danger once it is within the
+// danger threshold (every overdue timer is), warning within the warning
+// threshold. dagobert.js re-evaluates it on every tick.
+func timerState(env Env, t model.Task) string {
+	left := time.Until(time.Time(t.DateDue))
+	switch {
+	case left <= env.TimerDanger:
+		return "danger"
+	case left <= env.TimerWarning:
+		return "warning"
+	}
+	return "neutral"
+}
+
+func timerIcon(state string) string {
+	switch state {
+	case "danger":
+		return "ph-alarm"
+	case "warning":
+		return "ph-clock-countdown"
+	}
+	return "ph-clock"
+}
+
+// deadlineAttrs are the attributes shared by every countdown chip. dagobert.js
+// keeps data-state and the countdown text current from data-deadline, and
+// replaces the tooltip with the deadline in the browser's local time too.
+func deadlineAttrs(env Env, t model.Task, inBar bool) templ.Attributes {
+	due := time.Time(t.DateDue).UTC()
+	label := t.Task + ", due " + due.Format("2006-01-02 15:04") + " UTC"
+	attrs := templ.Attributes{
+		"class":         "badge rounded-full [--size:calc(var(--size-selector)*7)] data-[state=neutral]:bg-(--color-code) data-[state=warning]:badge-warning data-[state=danger]:badge-error",
+		"data-deadline": due.Format(time.RFC3339),
+		"data-warning":  int(env.TimerWarning.Seconds()),
+		"data-danger":   int(env.TimerDanger.Seconds()),
+		"data-state":    timerState(env, t),
+		"data-label":    t.Task,
+		"title":         label,
+	}
+	if inBar {
+		attrs["aria-label"] = label
+	}
+	return attrs
+}
+
+// deadlineChip is the countdown chip: state icon and countdown, plus the task
+// name in the bar. In the bar it opens the task for users who may edit it, and
+// stays focusable for everyone else so the label still reaches them.
+templ deadlineChip(env Env, t model.Task, inBar bool) {
+	{{ uri := "/cases/" + t.CaseID + "/tasks/" + t.ID }}
+	{{ _, canEdit := env.Allowed("POST", uri) }}
+	if inBar && canEdit {
+		<a href={ uri } up-layer="new drawer" up-accept-location={ "/cases/" + t.CaseID + "/tasks/" } { deadlineAttrs(env, t, inBar)... }>
+			@deadlineBody(env, t, inBar)
+		</a>
+	} else if inBar {
+		<span tabindex="0" { deadlineAttrs(env, t, inBar)... }>
+			@deadlineBody(env, t, inBar)
+		</span>
+	} else {
+		<span { deadlineAttrs(env, t, inBar)... }>
+			@deadlineBody(env, t, inBar)
+		</span>
+	}
+}
+
+templ deadlineBody(env Env, t model.Task, withName bool) {
+	<i class={ "ph ph-5", timerIcon(timerState(env, t)) } data-deadline-icon></i>
+	if withName {
+		<span class="truncate max-w-40">{ t.Task }</span>
+	}
+	<span class="tabular-nums" data-countdown></span>
+}
+
+// deadlineBar is as tall as the quick-add button (a default-size btn), so
+// its chips line up with the button's middle. It lists the three nearest open timers, nearest next to the
+// quick-add button, and folds the rest into a "+N" link to the Tasks page. It
+// is always rendered inside a case, so a timer added later has a bar to land
+// in when Unpoly refreshes it (up-hungry).
+templ deadlineBar(env Env) {
+	{{ shown := env.Timers[:min(len(env.Timers), 3)] }}
+	<div id="deadlines" class="fixed bottom-4 right-20 z-10 h-[calc(var(--size-field)*10)] flex flex-nowrap items-center gap-2" up-hungry up-if-layer="subtree" if len(shown) > 0 { role="region" aria-label="Deadlines" }>
+		if len(env.Timers) > len(shown) {
+			<a class="badge rounded-full [--size:calc(var(--size-selector)*7)] bg-(--color-code)" href={ "/cases/" + env.Case.ID + "/tasks/" } title="More deadlines on the Tasks page">+{ len(env.Timers) - len(shown) }</a>
+		}
+		for i := len(shown) - 1; i >= 0; i-- {
+			@deadlineChip(env, shown[i], true)
+		}
+	</div>
+}
+
 templ TasksMany(env Env, rows []model.Task, comments map[string]int) {
 	@layout() {
 		@list(env, "Tasks") {
@@ -27,15 +118,24 @@ templ TasksMany(env Env, rows []model.Task, comments map[string]int) {
 					} else {
 						for _, row := range rows {
 							<tr>
-								<td class={ "value-0 truncate " + fp.If(!row.Done && time.Now().After(time.Time(row.DateDue)), "text-error", "") } data-search={ row.DateDue.Format("2006-01-02") }>
-									{ row.DateDue.Format("2006-01-02") }
+								<td class={ "value-0 truncate " + fp.If(!row.Done && time.Now().After(time.Time(row.DateDue)), "text-error", "") } data-search={ row.DateDue.Format("2006-01-02 15:04") }>
+									if row.Timer && !row.Done && !row.DateDue.IsZero() {
+										@deadlineChip(env, row, false)
+									} else {
+										{ row.DateDue.Format("2006-01-02 15:04") }
+									}
 								</td>
 								<td class="value-1 truncate" data-search={ row.Type }>
 									@valueIcon(env.ValueLists.TaskTypes, row.Type) {
 										{ row.Type }
 									}
 								</td>
-								<td class="value-2" data-search={ row.Task }>{ row.Task } </td>
+								<td class="value-2" data-search={ row.Task }>
+									{ row.Task }
+									if row.Timer {
+										<i class="ph ph-5 ph-timer text-muted" title="Deadline timer"></i>
+									}
+								</td>
 								<td class="value-3" data-search={ row.Owner.Name }>
 									if row.OwnerID != nil {
 										<div class="inline-flex items-center gap-2">
@@ -91,11 +191,12 @@ templ TasksOne(env Env, obj model.Task, users []model.User, vr valid.ValidationE
 				Due
 				@validationError(vr["DateDue"])
 			</label>
-			<div class="join w-full">
-				<input name="DateDue" type="text" class="join-item input w-full" value={ obj.DateDue.Format(time.RFC3339) }/>
-				<a class="join-item btn" data-set-now>Now</a>
-			</div>
+			// the visible input works in the browser's time zone; dagobert.js keeps
+			// the hidden DateDue input in sync as UTC
+			<input type="datetime-local" class="input w-full" data-utc-input/>
+			<input type="hidden" name="DateDue" value={ fp.If(obj.DateDue.IsZero(), "", obj.DateDue.Format(time.RFC3339)) }/>
 		</div>
+		@booleanField("Timer", obj.Timer, withLabel("Timer"), withHint("Show a countdown to the due date in the deadline bar of every page in the case, until the task is done."))
 		@booleanField("Done", obj.Done, withLabel("Done"))
 		@customAttributes(env, "Task", obj.Custom)
 		@requiredFootnote()

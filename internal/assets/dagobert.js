@@ -172,6 +172,71 @@ up.compiler('[data-set-now]', (btn) => {
     });
 });
 
+// A datetime-local input in the browser's time zone that feeds the hidden
+// input right after it with the same moment as UTC (RFC 3339). Task due date.
+up.compiler('[data-utc-input]', (input) => {
+    const hidden = input.nextElementSibling;
+    if (hidden.value) {
+        const d = new Date(hidden.value);
+        input.value = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    }
+    input.addEventListener('input', () => {
+        hidden.value = input.value ? new Date(input.value).toISOString() : '';
+    });
+});
+
+// Countdown chip for a deadline timer (deadline bar, Tasks list). Each render
+// recomputes from the absolute deadline, and the next one is scheduled for the
+// moment the shown minute changes, so the text never drifts. A tab that was
+// hidden re-renders as soon as it is visible again, since browsers throttle
+// timers in the background.
+up.compiler('[data-deadline]', (chip) => {
+    const deadline = Date.parse(chip.dataset.deadline);
+    const warning = Number(chip.dataset.warning) * 1000;
+    const danger = Number(chip.dataset.danger) * 1000;
+    const icons = { neutral: 'ph-clock', warning: 'ph-clock-countdown', danger: 'ph-alarm' };
+    const countdown = chip.querySelector('[data-countdown]');
+    const icon = chip.querySelector('[data-deadline-icon]');
+
+    // the two largest non-zero units of d/h/m, like "3d 4h" or "42m"
+    const format = (ms) => {
+        // rounded up to the next whole minute, and never "0m"
+        const total = Math.max(1, Math.ceil(Math.abs(ms) / 60000));
+        const parts = [
+            [Math.floor(total / 1440), 'd'],
+            [Math.floor((total % 1440) / 60), 'h'],
+            [total % 60, 'm'],
+        ].filter(([n]) => n > 0).slice(0, 2).map(([n, u]) => n + u);
+        return (ms <= 0 ? '-' : '') + parts.join(' ');
+    };
+
+    let timeout;
+    const render = () => {
+        clearTimeout(timeout);
+        const left = deadline - Date.now();
+        const state = left <= danger ? 'danger' : left <= warning ? 'warning' : 'neutral';
+        chip.dataset.state = state;
+        icon.className = 'ph ph-5 ' + icons[state];
+        countdown.textContent = format(left);
+        // next render when the shown minute changes
+        timeout = setTimeout(render, (((left % 60000) + 60000) % 60000 || 60000) + 50);
+    };
+
+    const local = new Date(deadline).toLocaleString();
+    const utc = new Date(deadline).toISOString().slice(0, 16).replace('T', ' ');
+    const text = `${chip.dataset.label}, due ${local} (local), ${utc} UTC`;
+    chip.title = text;
+    if (chip.hasAttribute('aria-label')) { chip.setAttribute('aria-label', text); }
+
+    const onVisible = () => { if (!document.hidden) { render(); } };
+    document.addEventListener('visibilitychange', onVisible);
+    render();
+    return () => {
+        clearTimeout(timeout);
+        document.removeEventListener('visibilitychange', onVisible);
+    };
+});
+
 // Sets the from/to date inputs in the same form to the quick range named by
 // the button's data-fill-date-range, and dispatches a change event so the
 // form's up-autosubmit picks it up. Dashboard's quick-range buttons.

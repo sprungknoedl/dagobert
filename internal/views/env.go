@@ -5,6 +5,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/sprungknoedl/dagobert/internal/model"
 )
@@ -68,5 +69,8 @@ type Env struct {
 	ValueLists       model.ValueLists
 	CustomAttributes []model.CustomAttribute
 	Route            string
+	Timers           []model.Task // open timers with a due date, nearest first
+	TimerWarning     time.Duration
+	TimerDanger      time.Duration
 	Allowed          func(method, url string) (string, bool)
 }

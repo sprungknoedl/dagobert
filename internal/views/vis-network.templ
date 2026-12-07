@@ -96,6 +96,7 @@ templ VisNetwork(env Env, nodes []Node, edges []Edge, hideIndicators bool) {
 					</div>
 				}
 			</div>
+			@caseFab(env)
 		}
 	}
 }
@@ -159,7 +160,7 @@ templ networkEmpty(env Env, hideIndicators bool) {
 				</a>
 			}
 			<a class="btn btn-sm btn-ghost" href={ "/cases/" + env.Case.ID + "/events/" }>
-				<i class="ph ph-5 ph-clock"></i> Open timeline
+				<i class="ph ph-5 ph-pulse"></i> Open timeline
 			</a>
 		</div>
 		if hideIndicators {

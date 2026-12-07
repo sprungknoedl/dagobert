@@ -7,6 +7,7 @@ type Task struct {
 	Type    string
 	Task    string
 	Done    bool
+	Timer   bool
 	DateDue Time
 	CaseID  string
 	Custom  Custom `form:"-"`

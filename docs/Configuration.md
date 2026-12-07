@@ -46,6 +46,17 @@ disk (zip-bomb protection).
 | `MAX_ARCHIVE_SIZE` | No | Max size of the compressed upload, in bytes. | `10737418240` (10 GiB) |
 | `MAX_ARCHIVE_CONTENT_SIZE` | No | Max total decompressed size written to disk, in bytes. | `10737418240` (10 GiB) |
 
+## Deadline timers
+
+A task flagged as a timer shows a countdown in the deadline bar of its case until it is
+done. These two thresholds set when the countdown changes color, as Go durations. The
+server refuses to start if either fails to parse or if danger is not shorter than warning.
+
+| Variable | Required | Description | Default |
+| --- | --- | --- | --- |
+| `DAGOBERT_TIMER_WARNING` | No | Remaining time at or below which a timer turns warning. | `24h` |
+| `DAGOBERT_TIMER_DANGER` | No | Remaining time at or below which a timer turns danger. Overdue timers are always danger. | `1h` |
+
 ## Users and API keys
 
 There are no environment variables for seeding administrators or API keys. Create them
