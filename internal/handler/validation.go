@@ -121,7 +121,7 @@ func ValidateReportTemplate(dto *model.ReportTemplate, valueLists model.ValueLis
 			// joined again for download/delete, so a traversing name must be
 			// rejected before it ever reaches the disk, not just an extension check.
 			Invalid: !isFlatName(dto.Name) ||
-				!slices.Contains([]string{".odt", ".ods", ".odp", ".docx", ".xlsx"}, filepath.Ext(dto.Name)),
+				!slices.Contains([]string{".odt", ".ods", ".odp", ".docx", ".xlsx", ".pptx"}, filepath.Ext(dto.Name)),
 			Message: "Invalid file name or unsupported file type.",
 		},
 	})

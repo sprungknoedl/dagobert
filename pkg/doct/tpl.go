@@ -1,4 +1,4 @@
-// Package doct renders Office (docx/xlsx/odt/ods/odp) report templates by patching their XML in place.
+// Package doct renders Office (docx/xlsx/pptx/odt/ods/odp) report templates by patching their XML in place.
 package doct
 
 import (
@@ -12,9 +12,11 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"text/template"
+	"text/template/parse"
 	"time"
 )
 
@@ -72,7 +74,7 @@ func processZip(r io.ReaderAt, size int64, w io.Writer, drop map[string]bool, fn
 // entries whose text is templated; every other entry is copied unchanged.
 type formatConfig struct {
 	mimeType string
-	content  string // path.Match pattern for content part names
+	content  []string // path.Match patterns for content part names
 
 	// prepare runs at load time, before marker reconstruction. It may replace
 	// zip entries (content parts are read from the replaced version) or drop
@@ -90,26 +92,30 @@ const xlsxSheets = "xl/worksheets/sheet*.xml"
 var formats = map[string]formatConfig{
 	".docx": {
 		mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-		content:  "word/document.xml",
+		content:  []string{"word/document.xml"},
 	},
 	".xlsx": {
 		mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-		content:  xlsxSheets,
+		content:  []string{xlsxSheets},
 		prepare:  prepareXlsx,
 		finish:   retypeXlsx,
 	},
+	".pptx": {
+		mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+		content:  []string{"ppt/slides/slide*.xml", "ppt/notesSlides/notesSlide*.xml"},
+	},
 	".odt": {
 		mimeType: "application/vnd.oasis.opendocument.text",
-		content:  "content.xml",
+		content:  []string{"content.xml"},
 	},
 	".ods": {
 		mimeType: "application/vnd.oasis.opendocument.spreadsheet",
-		content:  "content.xml",
+		content:  []string{"content.xml"},
 		finish:   retypeOds,
 	},
 	".odp": {
 		mimeType: "application/vnd.oasis.opendocument.presentation",
-		content:  "content.xml",
+		content:  []string{"content.xml"},
 	},
 }
 
@@ -122,9 +128,44 @@ type OfficeTpl struct {
 	dropped  map[string]bool               // entries left out of the output
 }
 
-func xmlEscape(s string) (string, error) {
+// escaper is the name escapeActions appends to every value-printing action.
+// The leading underscore keeps it out of the documented helper set.
+const escaper = "_xml"
+
+// escapeActions appends the XML escaper to every action that prints a value,
+// the way html/template does, so case data can never inject markup.
+func escapeActions(n parse.Node) {
+	switch n := n.(type) {
+	case *parse.ListNode:
+		if n == nil {
+			return
+		}
+		for _, c := range n.Nodes {
+			escapeActions(c)
+		}
+	case *parse.ActionNode:
+		if len(n.Pipe.Decl) == 0 { // assignments print nothing
+			n.Pipe.Cmds = append(n.Pipe.Cmds, &parse.CommandNode{
+				NodeType: parse.NodeCommand,
+				Pos:      n.Pos,
+				Args:     []parse.Node{parse.NewIdentifier(escaper).SetPos(n.Pos)},
+			})
+		}
+	case *parse.IfNode:
+		escapeActions(n.List)
+		escapeActions(n.ElseList)
+	case *parse.RangeNode:
+		escapeActions(n.List)
+		escapeActions(n.ElseList)
+	case *parse.WithNode:
+		escapeActions(n.List)
+		escapeActions(n.ElseList)
+	}
+}
+
+func xmlEscape(v any) (string, error) {
 	var buf bytes.Buffer
-	if err := xml.EscapeText(&buf, []byte(s)); err != nil {
+	if err := xml.EscapeText(&buf, fmt.Append(nil, v)); err != nil {
 		return "", err
 	}
 	return buf.String(), nil
@@ -172,12 +213,12 @@ func Load(filename string) (Template, error) {
 		}
 	}
 
-	funcMap := template.FuncMap{"xml": xmlEscape}
+	funcMap := template.FuncMap{escaper: xmlEscape}
 	maps.Copy(funcMap, helperFuncs)
 
 	tpls := map[string]*template.Template{}
 	for _, item := range zr.File {
-		if ok, _ := path.Match(cfg.content, item.Name); !ok || dropped[item.Name] {
+		if !slices.ContainsFunc(cfg.content, func(p string) bool { ok, _ := path.Match(p, item.Name); return ok }) || dropped[item.Name] {
 			continue
 		}
 
@@ -213,6 +254,9 @@ func Load(filename string) (Template, error) {
 			Parse(string(hoisted))
 		if err != nil {
 			return nil, fmt.Errorf("parsing template in %q: %w", filename, err)
+		}
+		for _, t := range tpl.Templates() {
+			escapeActions(t.Root)
 		}
 		tpls[item.Name] = tpl
 	}

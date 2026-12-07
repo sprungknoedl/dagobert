@@ -115,3 +115,29 @@ func TestDefault(t *testing.T) {
 	assert.Equal(t, 3, defaultVal(7, 3))
 	assert.Equal(t, []string{"a"}, defaultVal("fallback", []string{"a"}))
 }
+
+func TestCount(t *testing.T) {
+	type asset struct {
+		Status  string
+		Flagged bool
+	}
+	assets := []asset{{"Compromised", true}, {"Clean", false}, {"Compromised", false}}
+
+	n, err := count("Status", "Compromised", assets)
+	assert.NoError(t, err)
+	assert.Equal(t, 2, n)
+
+	n, err = count("Flagged", "true", []*asset{&assets[0], &assets[1]})
+	assert.NoError(t, err)
+	assert.Equal(t, 1, n)
+
+	n, err = count("Status", "x", []asset{})
+	assert.NoError(t, err)
+	assert.Equal(t, 0, n)
+
+	_, err = count("Stauts", "Compromised", assets)
+	assert.ErrorContains(t, err, `no field "Stauts"`)
+
+	_, err = count("Status", "x", "abc")
+	assert.Error(t, err)
+}

@@ -33,24 +33,14 @@ var exprReplacer = strings.NewReplacer(
 	"&lt;", "<", "&gt;", ">", "&quot;", `"`, "&apos;", "'", "&amp;", "&",
 )
 
-// buildEmission decides what to emit for a given expression text (after
-// stripping {{ }}).
+// buildEmission turns an expression (after stripping {{ }}) back into a
+// marker. Comments keep their delimiters tight, since {{ /* */ }} does not
+// parse. Escaping is added later on the parse tree (see escapeActions).
 func buildEmission(expr string) string {
 	if strings.HasPrefix(expr, "/*") && strings.HasSuffix(expr, "*/") {
 		return "{{" + expr + "}}"
 	}
-	if fields := strings.Fields(expr); len(fields) > 0 {
-		switch fields[0] {
-		case "range", "end", "if", "else", "with", "define", "block", "template", "break", "continue":
-			return "{{ " + expr + " }}"
-		}
-		// Variable assignments emit no value; piping them through xml would
-		// silently store the escaped value in the variable instead.
-		if strings.HasPrefix(fields[0], "$") && len(fields) > 1 && (fields[1] == ":=" || fields[1] == "=") {
-			return "{{ " + expr + " }}"
-		}
-	}
-	return "{{ " + expr + " | xml }}"
+	return "{{ " + expr + " }}"
 }
 
 // isLegacyMarker detects the pre-walker {{tr range …}} / {{p end }} markers so

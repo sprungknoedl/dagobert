@@ -100,7 +100,7 @@ func TestHoistPivots(t *testing.T) {
 			want: `<w:tbl>` +
 				`<w:tr><w:tc><w:p><w:r><w:t>Header</w:t></w:r></w:p></w:tc></w:tr>` +
 				`{{ range .Assets }}` +
-				`<w:tr><w:tc><w:p><w:r><w:t>{{ .Name | xml }}</w:t></w:r></w:p></w:tc></w:tr>` +
+				`<w:tr><w:tc><w:p><w:r><w:t>{{ .Name }}</w:t></w:r></w:p></w:tc></w:tr>` +
 				`{{ end }}` +
 				`</w:tbl>`,
 		},
@@ -113,7 +113,7 @@ func TestHoistPivots(t *testing.T) {
 				`<p><t>{{ .Name }}</t></p>` +
 				`<p><t>{{ end }}</t></p>` +
 				`</body>`,
-			want: `<body>{{ range .Items }}<p><t>{{ .Name | xml }}</t></p>{{ end }}</body>`,
+			want: `<body>{{ range .Items }}<p><t>{{ .Name }}</t></p>{{ end }}</body>`,
 		},
 		{
 			// Markers in different cells of the SAME row: repeating the cells
@@ -133,7 +133,7 @@ func TestHoistPivots(t *testing.T) {
 			// around it must not repeat and nothing moves.
 			name:  "inline loop in one text node untouched",
 			input: `<body><p><t>before {{ range .I }}{{ .X }}, {{ end }} after</t></p></body>`,
-			want:  `<body><p><t>before {{ range .I }}{{ .X | xml }}, {{ end }} after</t></p></body>`,
+			want:  `<body><p><t>before {{ range .I }}{{ .X }}, {{ end }} after</t></p></body>`,
 		},
 		{
 			// Markers already sitting between elements are at the right level.
@@ -272,7 +272,7 @@ func TestHoistPivots(t *testing.T) {
 				`</table:table>`,
 			want: `<table:table>` +
 				`{{ range .R }}` +
-				`<table:table-row><table:table-cell><text:p>{{ .V | xml }}</text:p></table:table-cell></table:table-row>` +
+				`<table:table-row><table:table-cell><text:p>{{ .V }}</text:p></table:table-cell></table:table-row>` +
 				`{{ end }}` +
 				`</table:table>`,
 		},

@@ -50,7 +50,7 @@ And these slices of related records:
 - `.Case.Notes` — fields: `.Title`, `.Category`, `.Description`.
 - `.Case.Tasks` — fields: `.Type`, `.Task`, `.Done`, `.Owner`, `.DateDue`.
 
-Reference a scalar directly: `{{ .Case.Name | xml }}`.
+Reference a scalar directly: `{{ .Case.Name }}`.
 
 ## Looping and conditionals
 
@@ -58,7 +58,7 @@ Use `range` to repeat content for every record in a slice, and `if` to include
 content conditionally:
 
 ```
-{{ range .Case.Events }}{{ .Time.Format "2006-01-02 15:04" }} — {{ .Event | xml }}
+{{ range .Case.Events }}{{ .Time.Format "2006-01-02 15:04" }} — {{ .Event }}
 {{ end }}
 ```
 
@@ -103,22 +103,23 @@ In addition to these, Go's built-in template functions are available, including
 | --- | --- | --- |
 | `head N xs` | First `N` elements (`N` clamped to the slice length) | `{{ range head 5 .Case.Events }}…{{ end }}` |
 | `tail N xs` | Last `N` elements | `{{ range tail 5 .Case.Events }}…{{ end }}` |
-| `first xs` | First element, or nil if empty | `{{ (first .Case.Assets).Name | xml }}` |
+| `first xs` | First element, or nil if empty | `{{ (first .Case.Assets).Name }}` |
 | `last xs` | Last element, or nil if empty | `{{ (last .Case.Events).Time }}` |
 | `reverse xs` | A reversed copy | `{{ range reverse .Case.Events }}…{{ end }}` |
+| `count field value xs` | How many elements have `field` equal to `value` (compared as text, so `"true"` matches a boolean) | `{{ .Case.Assets | count "Status" "Compromised" }}` |
 
 ### String helpers
 
 | Helper | Description | Example |
 | --- | --- | --- |
-| `upper s` | Upper-case | `{{ .Case.Name | upper | xml }}` |
-| `lower s` | Lower-case | `{{ .Type | lower | xml }}` |
-| `title s` | Title-case each word | `{{ .Case.Classification | title | xml }}` |
-| `trim s` | Strip leading/trailing whitespace | `{{ .Notes | trim | xml }}` |
-| `replace old new s` | Replace all occurrences | `{{ .Value | replace "." "[.]" | xml }}` |
-| `truncate N s` | Cap to `N` runes, adding `…` if shortened | `{{ .Summary | truncate 200 | xml }}` |
-| `join sep xs` | Stringify and join a list | `{{ .Techniques | join ", " | xml }}` |
-| `default d v` | Use `d` when `v` is empty/zero | `{{ .Owner | default "unassigned" | xml }}` |
+| `upper s` | Upper-case | `{{ .Case.Name | upper }}` |
+| `lower s` | Lower-case | `{{ .Type | lower }}` |
+| `title s` | Title-case each word | `{{ .Case.Classification | title }}` |
+| `trim s` | Strip leading/trailing whitespace | `{{ .Notes | trim }}` |
+| `replace old new s` | Replace all occurrences | `{{ .Value | replace "." "[.]" }}` |
+| `truncate N s` | Cap to `N` runes, adding `…` if shortened | `{{ .Summary | truncate 200 }}` |
+| `join sep xs` | Stringify and join a list | `{{ .Techniques | join ", " }}` |
+| `default d v` | Use `d` when `v` is empty/zero | `{{ .Owner | default "unassigned" }}` |
 
 ### The `note` helper
 
@@ -126,28 +127,19 @@ In addition to these, Go's built-in template functions are available, including
 the raw markdown text of that note's description:
 
 ```
-{{ note "Executive Summary" | xml }}
+{{ note "Executive Summary" }}
 ```
 
 If no note in the case has that exact title, report generation fails with an error
 naming the missing title — so a typo surfaces immediately rather than silently
 producing a blank section.
 
-## Escaping rule
+## Escaping
 
-Always finish a value pipeline with `| xml`:
-
-```
-{{ .Case.Name | xml }}
-{{ .Case.Summary | upper | xml }}
-```
-
-The document is XML under the hood, and the characters `&`, `<`, and `>` have
-special meaning there. A value containing any of them (for example a host name
-like `<dc01>` or a note mentioning `A & B`) would corrupt the document if inserted
-raw. `xml` escapes those characters so the value renders as written. Put `xml`
-last, after any other helpers, since it produces the final text that lands in the
-document.
+Every value a marker prints is escaped for XML automatically, so a host name like
+`<dc01>` or a note mentioning `A & B` renders as written and can't corrupt the
+document. You don't need to do anything for this, and there is no `xml` helper to
+add.
 
 ## Dates
 

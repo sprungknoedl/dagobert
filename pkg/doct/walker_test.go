@@ -44,49 +44,9 @@ func TestDecodeMarkerExpr(t *testing.T) {
 }
 
 func TestBuildEmission(t *testing.T) {
-	tests := []struct {
-		name string
-		expr string
-		want string
-	}{
-		// Value expressions get the | xml pipe so data cannot inject raw XML
-		{name: "field access", expr: ".Name", want: "{{ .Name | xml }}"},
-		{name: "method call", expr: ".Events | len", want: "{{ .Events | len | xml }}"},
-		{name: "bare variable emits a value", expr: "$x", want: "{{ $x | xml }}"},
-
-		// Control words are structural; Go template interprets them, not the xml pipe
-		{name: "range", expr: "range .Events", want: "{{ range .Events }}"},
-		{name: "end", expr: "end", want: "{{ end }}"},
-		{name: "if", expr: "if .Cond", want: "{{ if .Cond }}"},
-		{name: "else", expr: "else", want: "{{ else }}"},
-		{name: "with", expr: "with .X", want: "{{ with .X }}"},
-		{name: "define", expr: `define "name"`, want: `{{ define "name" }}`},
-		{name: "block", expr: `block "header" .`, want: `{{ block "header" . }}`},
-		{name: "template", expr: `template "footer" .`, want: `{{ template "footer" . }}`},
-		{name: "break", expr: "break", want: "{{ break }}"},
-		{name: "continue", expr: "continue", want: "{{ continue }}"},
-
-		// Assignments emit nothing; piping them would escape the stored value
-		{name: "declaration", expr: "$x := .Y", want: "{{ $x := .Y }}"},
-		{name: "assignment", expr: "$x = .Y", want: "{{ $x = .Y }}"},
-
-		// A word that merely starts like a control keyword is a value expression
-		{name: "ranger is not a control word", expr: "ranger", want: "{{ ranger | xml }}"},
-		{name: "endif is not a control word", expr: "endif", want: "{{ endif | xml }}"},
-
-		// Comments pass through as-is; the /* */ delimiters are the discriminator
-		{name: "comment", expr: "/* a note */", want: "{{/* a note */}}"},
-		{name: "comment without spaces", expr: "/*nospace*/", want: "{{/*nospace*/}}"},
-		// A comment that happens to start with a control keyword stays a comment
-		{name: "comment containing range", expr: "/* range .X */", want: "{{/* range .X */}}"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := buildEmission(tt.expr)
-			assert.Equal(t, tt.want, got)
-		})
-	}
+	assert.Equal(t, "{{ .Name }}", buildEmission(".Name"))
+	assert.Equal(t, "{{ range .Events }}", buildEmission("range .Events"))
+	assert.Equal(t, "{{/* a note */}}", buildEmission("/* a note */"))
 }
 
 func TestReconstructMarkers(t *testing.T) {
@@ -99,14 +59,14 @@ func TestReconstructMarkers(t *testing.T) {
 		{
 			name:  "single-run marker",
 			input: `<t>{{ .Name }}</t>`,
-			want:  `<t>{{ .Name | xml }}</t>`,
+			want:  `<t>{{ .Name }}</t>`,
 		},
 		{
 			// Office apps split runs at arbitrary boundaries; the cross-run
 			// span including the intermediate tags must collapse into one action.
 			name:  "split marker across two runs",
 			input: `<t>{{ .Na</t><t>me }}</t>`,
-			want:  `<t>{{ .Name | xml }}</t>`,
+			want:  `<t>{{ .Name }}</t>`,
 		},
 		{
 			name:  "control word unchanged",
@@ -123,7 +83,7 @@ func TestReconstructMarkers(t *testing.T) {
 			// double quotes that autocorrect injects; they must become plain ASCII.
 			name:  "smart quotes normalised",
 			input: `<t>{{ .Foo &#x201C;bar&#x201D; }}</t>`,
-			want:  `<t>{{ .Foo "bar" | xml }}</t>`,
+			want:  `<t>{{ .Foo "bar" }}</t>`,
 		},
 		{
 			// A marker without a closing }} means the template is broken.
@@ -148,13 +108,13 @@ func TestReconstructMarkers(t *testing.T) {
 			// Both markers must be replaced; the literal XML between them is kept.
 			name:  "two markers in separate elements",
 			input: `<t>{{ .First }}</t><t>{{ .Last }}</t>`,
-			want:  `<t>{{ .First | xml }}</t><t>{{ .Last | xml }}</t>`,
+			want:  `<t>{{ .First }}</t><t>{{ .Last }}</t>`,
 		},
 		{
 			// Two complete markers within a single CharData token.
 			name:  "two markers in the same run",
 			input: `<t>{{ .First }} {{ .Last }}</t>`,
-			want:  `<t>{{ .First | xml }} {{ .Last | xml }}</t>`,
+			want:  `<t>{{ .First }} {{ .Last }}</t>`,
 		},
 		{
 			// A marker that spans three runs instead of two.
@@ -166,10 +126,9 @@ func TestReconstructMarkers(t *testing.T) {
 			// UTF-8 curly quotes stored as raw bytes (not XML entity references).
 			name:  "UTF-8 typographic quotes normalised",
 			input: "<t>{{ .Foo “bar” }}</t>",
-			want:  `<t>{{ .Foo "bar" | xml }}</t>`,
+			want:  `<t>{{ .Foo "bar" }}</t>`,
 		},
 		{
-			// end has no arguments; it must not acquire | xml.
 			name:  "standalone end control word",
 			input: `<t>{{ end }}</t>`,
 			want:  `<t>{{ end }}</t>`,
@@ -179,20 +138,20 @@ func TestReconstructMarkers(t *testing.T) {
 			// contain "}</t><t>}" with no consecutive "}}" anywhere.
 			name:  "split closing braces across runs",
 			input: `<t>{{ .Event}</t><t>}{{ end }}</t>`,
-			want:  `<t>{{ .Event | xml }}{{ end }}</t>`,
+			want:  `<t>{{ .Event }}{{ end }}</t>`,
 		},
 		{
 			// The opening "{{" can be split across runs as well: a trailing
 			// lone "{" pairs with a leading "{" in the next run.
 			name:  "split opening braces across runs",
 			input: `<t>{</t><t>{ .X }}</t>`,
-			want:  `<t>{{ .X | xml }}</t>`,
+			want:  `<t>{{ .X }}</t>`,
 		},
 		{
 			// Three-way split: "{" / "{" / expression.
 			name:  "opening braces in two separate runs",
 			input: `<t>{</t><t>{</t><t> .X }}</t>`,
-			want:  `<t>{{ .X | xml }}</t>`,
+			want:  `<t>{{ .X }}</t>`,
 		},
 		{
 			// A lone trailing "{" that is NOT followed by a "{" is literal text.
@@ -204,7 +163,7 @@ func TestReconstructMarkers(t *testing.T) {
 			// "}}" inside a string literal must not close the marker.
 			name:  "closing braces inside string literal",
 			input: `<t>{{ printf "}}" }}</t>`,
-			want:  `<t>{{ printf "}}" | xml }}</t>`,
+			want:  `<t>{{ printf "}}" }}</t>`,
 		},
 		{
 			// "{{" inside a string literal of a multi-run marker: the text run
@@ -212,7 +171,7 @@ func TestReconstructMarkers(t *testing.T) {
 			// second, overlapping marker.
 			name:  "no overlapping marker from consumed span",
 			input: `<t>{{ .A "</t><t>{{" }}</t>`,
-			want:  `<t>{{ .A "{{" | xml }}</t>`,
+			want:  `<t>{{ .A "{{" }}</t>`,
 		},
 
 		// --- regression: XML entities in document content and markers ---
@@ -225,12 +184,12 @@ func TestReconstructMarkers(t *testing.T) {
 		{
 			name:  "&gt; in marker decoded",
 			input: `<t>{{ .Count &gt; 5 }}</t>`,
-			want:  `<t>{{ .Count > 5 | xml }}</t>`,
+			want:  `<t>{{ .Count > 5 }}</t>`,
 		},
 		{
 			name:  "&lt; in marker decoded",
 			input: `<t>{{ .Count &lt; 5 }}</t>`,
-			want:  `<t>{{ .Count < 5 | xml }}</t>`,
+			want:  `<t>{{ .Count < 5 }}</t>`,
 		},
 
 		// --- legacy markers fail with a migration hint ---
@@ -277,9 +236,9 @@ func TestReconstructMarkersSpans(t *testing.T) {
 			// {{ }} span, so the output span is wider.
 			name:    "single value marker span",
 			input:   `<t>{{.X}}</t>`,
-			wantOut: `<t>{{ .X | xml }}</t>`,
+			wantOut: `<t>{{ .X }}</t>`,
 			wantMarkers: []marker{
-				{src: span{3, 17}, text: ".X"},
+				{src: span{3, 11}, text: ".X"},
 			},
 		},
 		{
@@ -287,11 +246,11 @@ func TestReconstructMarkersSpans(t *testing.T) {
 			// must account for the expansion of the first emission.
 			name:    "two single-run markers — second span shifts with first expansion",
 			input:   `<t>{{.X}}</t><t>{{.Y}}</t>`,
-			wantOut: `<t>{{ .X | xml }}</t><t>{{ .Y | xml }}</t>`,
+			wantOut: `<t>{{ .X }}</t><t>{{ .Y }}</t>`,
 			wantMarkers: []marker{
-				{src: span{3, 17}, text: ".X"},
-				// raw[9:16] = "</t><t>" (7 bytes) copied verbatim; output starts at 17+7=24
-				{src: span{24, 38}, text: ".Y"},
+				{src: span{3, 11}, text: ".X"},
+				// raw[9:16] = "</t><t>" (7 bytes) copied verbatim; output starts at 11+7=18
+				{src: span{18, 26}, text: ".Y"},
 			},
 		},
 		{

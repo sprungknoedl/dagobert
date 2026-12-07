@@ -19,7 +19,7 @@ templ SettingsReportTemplatesMany(env Env, rows []model.ReportTemplate) {
 				</thead>
 				<tbody class="values">
 					if len(rows) == 0 {
-						@emptyTable(env, "No templates installed.", "Upload a .docx, .xlsx, .odt, .ods, or .odp file with template placeholders to generate formatted investigation reports. Download the default templates from the project repository to get started.")
+						@emptyTable(env, "No templates installed.", "Upload a .docx, .xlsx, .pptx, .odt, .ods, or .odp file with template placeholders to generate formatted investigation reports. Download the default templates from the project repository to get started.")
 					}
 					for _, row := range rows {
 						<tr>

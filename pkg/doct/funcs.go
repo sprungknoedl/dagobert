@@ -10,10 +10,8 @@ import (
 )
 
 // helperFuncs is the curated set of template helpers available to report
-// templates, on top of the load-time "xml" escaper. They are pure functions
-// with no access to the template or zip state. List helpers use reflect only
-// for structural slice operations (Len/Index/Slice) and element
-// stringification, never for field-name access.
+// templates. They are pure functions with no access to the template or zip
+// state.
 var helperFuncs = template.FuncMap{
 	// List
 	"head":    head,
@@ -21,6 +19,7 @@ var helperFuncs = template.FuncMap{
 	"first":   first,
 	"last":    last,
 	"reverse": reverse,
+	"count":   count,
 	// String
 	"upper":    strings.ToUpper,
 	"lower":    strings.ToLower,
@@ -84,6 +83,27 @@ func reverse(list any) any {
 		out.Index(v.Len() - 1 - i).Set(v.Index(i))
 	}
 	return out.Interface()
+}
+
+// count returns how many elements of list have field equal to value, compared
+// as strings so bools and numbers work too. Argument order reads well in a
+// pipeline: {{ .Case.Assets | count "Status" "Compromised" }}.
+func count(field, value string, list any) (int, error) {
+	v := reflect.ValueOf(list)
+	if v.Kind() != reflect.Slice {
+		return 0, fmt.Errorf("count: expected a list, got %T", list)
+	}
+	n := 0
+	for i := range v.Len() {
+		f := reflect.Indirect(v.Index(i)).FieldByName(field)
+		if !f.IsValid() {
+			return 0, fmt.Errorf("count: no field %q", field)
+		}
+		if fmt.Sprint(f.Interface()) == value {
+			n++
+		}
+	}
+	return n, nil
 }
 
 // title upper-cases the first rune of each whitespace-separated word.

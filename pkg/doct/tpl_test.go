@@ -95,6 +95,32 @@ func TestXmlEscape(t *testing.T) {
 	}
 }
 
+func TestXmlEscapeNonString(t *testing.T) {
+	got, err := xmlEscape(42)
+	require.NoError(t, err)
+	assert.Equal(t, "42", got)
+}
+
+// TestEscapeActions checks that every printed value is escaped exactly once,
+// in nested branches and defined templates, and that assignments are not.
+func TestEscapeActions(t *testing.T) {
+	path := writeTempDocx(t, `<w:document><w:t>`+
+		`{{ define "x" }}{{ . }}{{ end }}`+
+		`{{ $v := .A }}{{ $v }}|`+
+		`{{ if .A }}{{ .A }}{{ else }}no{{ end }}|`+
+		`{{ range .L }}{{ . }}{{ else }}empty{{ end }}|`+
+		`{{ with .A }}{{ . }}{{ end }}|`+
+		`{{ template "x" .A }}|`+
+		`{{ len .L }}`+
+		`</w:t></w:document>`)
+	out := renderZip(t, path, map[string]any{"A": "a&b", "L": []string{"<1>"}})
+	assert.Contains(t, readFromZip(t, out, "word/document.xml"),
+		"a&amp;b|a&amp;b|&lt;1&gt;|a&amp;b|a&amp;b|1")
+
+	_, err := Load(writeTempDocx(t, `<w:t>{{ .A | xml }}</w:t>`))
+	assert.ErrorContains(t, err, `function "xml" not defined`)
+}
+
 // --- processZip --------------------------------------------------------------
 
 func TestProcessZip(t *testing.T) {
@@ -189,8 +215,7 @@ func TestRenderMs(t *testing.T) {
 		assert.Contains(t, readFromZip(t, out.Bytes(), "word/document.xml"), "Acme Inc")
 	})
 
-	t.Run("xml funcmap escapes special characters", func(t *testing.T) {
-		// The walker adds | xml automatically; verify it actually escapes.
+	t.Run("escapes special characters", func(t *testing.T) {
 		path := writeTempDocx(t, `<w:document>{{.Name}}</w:document>`)
 		tpl, err := Load(path)
 		require.NoError(t, err)
@@ -303,9 +328,12 @@ func TestRenderLoop(t *testing.T) {
 
 func TestLoadShippedTemplates(t *testing.T) {
 	for _, path := range []string{
-		"../../templates/Demo Word Report.docx",
-		"../../templates/Demo Writer Report.odt",
-		"../../templates/Demo Calc Report.ods",
+		"../../docs/examples/Demo Word Report.docx",
+		"../../docs/examples/Demo Writer Report.odt",
+		"../../docs/examples/Demo Calc Report.ods",
+		"../../docs/examples/Demo Excel Report.xlsx",
+		"../../docs/examples/Demo PowerPoint Report.pptx",
+		"../../docs/examples/Demo Impress Report.odp",
 	} {
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			if _, err := os.Stat(path); err != nil {
@@ -483,4 +511,59 @@ func TestRenderOdsRetype(t *testing.T) {
 	assert.Contains(t, got, `office:value-type="float" calcext:value-type="float" office:value="42"></table:table-cell>`)
 	assert.Contains(t, got, `<text:p>abc</text:p>`)
 	assert.NotContains(t, got, "<text:p>42")
+}
+
+func TestRenderPptx(t *testing.T) {
+	slide := func(body string) string {
+		return `<p:sld><a:p><a:r><a:t>` + body + `</a:t></a:r></a:p></p:sld>`
+	}
+	files := map[string]string{
+		"[Content_Types].xml":               `<Types/>`,
+		"ppt/slides/slide1.xml":             slide(`{{ .Case.Name }}`),
+		"ppt/slides/slide2.xml":             `<p:sld><a:tbl><a:tr><a:tc><a:p><a:r><a:t>Name</a:t></a:r></a:p></a:tc></a:tr><a:tr><a:tc><a:p><a:r><a:t>{{ range .Assets }}</a:t></a:r></a:p></a:tc></a:tr><a:tr><a:tc><a:p><a:r><a:t>{{ .Name }}</a:t></a:r></a:p></a:tc></a:tr><a:tr><a:tc><a:p><a:r><a:t>{{ end }}</a:t></a:r></a:p></a:tc></a:tr></a:tbl></p:sld>`,
+		"ppt/notesSlides/notesSlide1.xml":   slide(`Notes {{ .Case.Name }}`),
+		"ppt/slides/_rels/slide1.xml.rels":  `<Relationships>{{ .Raw }}</Relationships>`,
+		"ppt/slideLayouts/slideLayout1.xml": `<p:sldLayout>{{ .Raw }}</p:sldLayout>`,
+	}
+	out := renderZip(t, writeZip(t, "d.pptx", files), map[string]any{
+		"Case":   map[string]any{"Name": "Acme"},
+		"Assets": []map[string]any{{"Name": "a1"}, {"Name": "a2"}},
+	})
+
+	assert.Contains(t, readFromZip(t, out, "ppt/slides/slide1.xml"), "Acme")
+	assert.Contains(t, readFromZip(t, out, "ppt/notesSlides/notesSlide1.xml"), "Notes Acme")
+	s2 := readFromZip(t, out, "ppt/slides/slide2.xml")
+	assert.Equal(t, 3, strings.Count(s2, "<a:tr>"))
+	for _, name := range []string{"ppt/slides/slide1.xml", "ppt/slides/slide2.xml", "ppt/notesSlides/notesSlide1.xml"} {
+		part := readFromZip(t, out, name)
+		assert.NotContains(t, part, "{{")
+		assert.NoError(t, validateXML([]byte(part)))
+	}
+	for _, name := range []string{"ppt/slides/_rels/slide1.xml.rels", "ppt/slideLayouts/slideLayout1.xml"} {
+		assert.Equal(t, files[name], readFromZip(t, out, name))
+	}
+}
+
+func TestOfficeTplMetadata(t *testing.T) {
+	for ext, mime := range map[string]string{
+		".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+		".odp":  "application/vnd.oasis.opendocument.presentation",
+		".ods":  "application/vnd.oasis.opendocument.spreadsheet",
+	} {
+		file := "content.xml"
+		if ext == ".pptx" {
+			file = "ppt/slides/slide1.xml"
+		}
+		tpl, err := Load(writeTempOffice(t, ext, file, `<a/>`))
+		require.NoError(t, err)
+		assert.Equal(t, mime, tpl.Type())
+		assert.Equal(t, ext, tpl.Ext())
+	}
+}
+
+func TestLoadUnsupported(t *testing.T) {
+	_, err := Load(writeTempOffice(t, ".txt", "content.xml", `<a/>`))
+	require.ErrorContains(t, err, "unsupported")
+	_, err = Load(writeTempOffice(t, ".pptx", "foo.xml", `<a/>`))
+	require.ErrorContains(t, err, "no content part")
 }
