@@ -1,6 +1,7 @@
 package valid
 
 import (
+	"errors"
 	"sort"
 	"strings"
 	"testing"
@@ -105,7 +106,7 @@ func TestValidationErrorError(t *testing.T) {
 
 	t.Run("Implements Error Interface", func(t *testing.T) {
 		var err error = Check([]Condition{{Name: "Name", Missing: true}})
-		verr, ok := err.(ValidationError)
+		verr, ok := errors.AsType[ValidationError](err)
 		assert.True(t, ok)
 		assert.False(t, verr.Valid())
 	})

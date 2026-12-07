@@ -41,7 +41,7 @@ func (h *Handler) CaseTemplateEdit(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CaseTemplateSave(w http.ResponseWriter, r *http.Request) {
 	dto := model.Case{ID: r.PathValue("cid")}
 	err := Decode(h.Store, r, &dto, ValidateCase)
-	if vr, ok := err.(valid.ValidationError); err != nil && ok {
+	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		dto.IsTemplate = true
 		Render(w, r, http.StatusUnprocessableEntity, views.CasesOne(h.Env(r), dto, vr), nil)
 		return

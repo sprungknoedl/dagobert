@@ -284,7 +284,7 @@ func (h *Handler) CaseSave(w http.ResponseWriter, r *http.Request) {
 	assignees, assigneesErr := resolveAssignees(users, req.Assignees)
 
 	if err := JoinV(decodeErr, assigneesErr); err != nil {
-		if vr, ok := err.(valid.ValidationError); ok {
+		if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 			sketches := h.fetchSketches(r)
 			templates, _ := h.Store.ListTemplates()
 			// changes to the Assignees select are lost on a validation failure
@@ -436,7 +436,7 @@ func (h *Handler) CaseForkSave(w http.ResponseWriter, r *http.Request) {
 	assignees, assigneesErr := resolveAssignees(assignable, req.Assignees)
 
 	if err := JoinV(decodeErr, assigneesErr); err != nil {
-		if vr, ok := err.(valid.ValidationError); ok {
+		if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 			sketches := h.fetchSketches(r)
 			Render(w, r, http.StatusUnprocessableEntity, views.CasesOne(h.Env(r), dto, vr,
 				views.WithSketches(sketches),

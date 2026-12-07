@@ -41,7 +41,7 @@ func (h *Handler) UserEdit(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) UserSave(w http.ResponseWriter, r *http.Request) {
 	dto := model.User{}
 	err := Decode(h.Store, r, &dto, ValidateUser)
-	if vr, ok := err.(valid.ValidationError); err != nil && ok {
+	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		Render(w, r, http.StatusUnprocessableEntity, views.SettingsUsersOne(h.Env(r), dto, vr), nil)
 		return
 	} else if err != nil {

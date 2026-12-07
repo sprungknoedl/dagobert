@@ -335,7 +335,7 @@ func (h *Handler) IndicatorEdit(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) IndicatorSave(w http.ResponseWriter, r *http.Request) {
 	dto := model.Indicator{ID: r.PathValue("id"), CaseID: r.PathValue("cid")}
 	err := Decode(h.Store, r, &dto, ValidateIndicator)
-	if vr, ok := err.(valid.ValidationError); err != nil && ok {
+	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		Render(w, r, http.StatusUnprocessableEntity, views.IndicatorsOne(h.Env(r), dto, views.IndicatorOverlap{}, nil, vr), vr)
 		return
 	} else if err != nil {

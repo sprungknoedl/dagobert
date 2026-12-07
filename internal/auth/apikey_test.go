@@ -98,7 +98,7 @@ func TestApiKeyMiddleware(t *testing.T) {
 			sawUser = err == nil
 			w.WriteHeader(http.StatusOK)
 		})
-		req := httptest.NewRequest("GET", "/cases/", nil)
+		req := httptest.NewRequest(http.MethodGet, "/cases/", nil)
 		req.Header.Set("Authorization", "Bearer some-other-token")
 		rec := httptest.NewRecorder()
 		ApiKeyMiddleware(db)(next).ServeHTTP(rec, req)

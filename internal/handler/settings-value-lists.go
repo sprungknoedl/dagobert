@@ -34,7 +34,7 @@ func (h *Handler) ValueListSave(w http.ResponseWriter, r *http.Request) {
 	// deocde form
 	dto := model.ValueListItem{ID: r.PathValue("id")}
 	err := Decode(h.Store, r, &dto, ValidateValueListItem)
-	if vr, ok := err.(valid.ValidationError); err != nil && ok {
+	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		Render(w, r, http.StatusUnprocessableEntity, views.SettingsValueListsOne(h.Env(r), dto, vr), nil)
 		return
 	} else if err != nil {

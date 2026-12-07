@@ -115,7 +115,7 @@ func (h *Handler) AssetEdit(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) AssetSave(w http.ResponseWriter, r *http.Request) {
 	dto := model.Asset{ID: r.PathValue("id"), CaseID: r.PathValue("cid")}
 	err := Decode(h.Store, r, &dto, ValidateAsset)
-	if vr, ok := err.(valid.ValidationError); err != nil && ok {
+	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		Render(w, r, http.StatusUnprocessableEntity, views.AssetsOne(h.Env(r), dto, vr), vr)
 		return
 	} else if err != nil {

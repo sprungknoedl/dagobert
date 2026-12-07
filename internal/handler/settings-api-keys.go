@@ -41,7 +41,7 @@ func (h *Handler) APIKeyEdit(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) APIKeySave(w http.ResponseWriter, r *http.Request) {
 	dto := model.APIKey{}
 	err := Decode(h.Store, r, &dto, ValidateAPIKey)
-	if vr, ok := err.(valid.ValidationError); err != nil && ok {
+	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		Render(w, r, http.StatusUnprocessableEntity, views.SettingsAPIKeysOne(h.Env(r), dto, vr), nil)
 		return
 	} else if err != nil {

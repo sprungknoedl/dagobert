@@ -105,7 +105,7 @@ func (h *Handler) NoteEdit(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) NoteSave(w http.ResponseWriter, r *http.Request) {
 	dto := model.Note{ID: r.PathValue("id"), CaseID: r.PathValue("cid")}
 	err := Decode(h.Store, r, &dto, ValidateNote)
-	if vr, ok := err.(valid.ValidationError); err != nil && ok {
+	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		Render(w, r, http.StatusUnprocessableEntity, views.NotesOne(h.Env(r), dto, vr), vr)
 		return
 	} else if err != nil {

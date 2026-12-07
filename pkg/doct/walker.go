@@ -3,6 +3,7 @@ package doct
 import (
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -144,7 +145,7 @@ func reconstructMarkers(raw []byte) ([]byte, []marker, error) {
 	for {
 		tokenStart := int(d.InputOffset())
 		tok, err := d.RawToken()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

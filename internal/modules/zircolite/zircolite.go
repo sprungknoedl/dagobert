@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/a-h/templ"
@@ -56,6 +57,7 @@ func (m *Module) Supports(obj any) bool {
 func (m *Module) Validate() (model.Module, error) {
 	var err error
 	_, m.args, err = shellwords.ParseWithEnvs(os.Getenv("MODULE_ZIRCOLITE"))
+	m.args = slices.Clip(m.args) // jobs append to m.args[1:] concurrently; no shared spare capacity
 	if err != nil {
 		err = fmt.Errorf("invalid command in MODULE_ZIRCOLITE: %w", err)
 		slog.Warn("validating module prerequisites failed", "module", m.Name(), "err", err)

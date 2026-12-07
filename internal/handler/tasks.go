@@ -174,7 +174,7 @@ func (h *Handler) TaskSave(w http.ResponseWriter, r *http.Request) {
 	ownerID, ownerErr := resolveOwnerID(users, dto.OwnerID)
 
 	if err := JoinV(decodeErr, ownerErr); err != nil {
-		if vr, ok := err.(valid.ValidationError); ok {
+		if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 			Render(w, r, http.StatusUnprocessableEntity, views.TasksOne(h.Env(r), dto, users, vr), vr)
 			return
 		}

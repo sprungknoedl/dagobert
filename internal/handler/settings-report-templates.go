@@ -48,7 +48,7 @@ func (h *Handler) ReportTemplateSave(w http.ResponseWriter, r *http.Request) {
 	// decode form
 	dto := model.ReportTemplate{ID: r.PathValue("id")}
 	err := Decode(h.Store, r, &dto, ValidateReportTemplate)
-	if vr, ok := err.(valid.ValidationError); err != nil && ok {
+	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		Render(w, r, http.StatusUnprocessableEntity, views.SettingsReportTemplatesOne(h.Env(r), dto, vr), nil)
 		return
 	} else if err != nil {
@@ -58,7 +58,7 @@ func (h *Handler) ReportTemplateSave(w http.ResponseWriter, r *http.Request) {
 
 	// get handle to form file
 	fr, fh, err := r.FormFile("File")
-	if err != nil && err != http.ErrMissingFile {
+	if err != nil && !errors.Is(err, http.ErrMissingFile) {
 		Warn(w, r, err)
 		return
 	}

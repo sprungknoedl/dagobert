@@ -473,7 +473,7 @@ func (c *Client) Upload(ctx context.Context, sketch int, path string) error {
 	buf := make([]byte, uploadChunkSize)
 	for index := range chunks {
 		n, err := io.ReadFull(fh, buf)
-		if err != nil && err != io.ErrUnexpectedEOF && err != io.EOF {
+		if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
 			return err
 		}
 

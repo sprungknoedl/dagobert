@@ -46,7 +46,7 @@ func (h *Handler) AutomationRuleSave(w http.ResponseWriter, r *http.Request) {
 	// deocde form
 	dto := model.AutomationRule{ID: r.PathValue("id")}
 	err := Decode(h.Store, r, &dto, ValidateAutomationRule)
-	if vr, ok := err.(valid.ValidationError); err != nil && ok {
+	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		item := fp.ToList(fp.ApplyM(modules.Modules, func(m model.Module) model.ValueListItem { return model.ValueListItem{Name: m.Name()} }))
 		Render(w, r, http.StatusUnprocessableEntity, views.SettingsAutomationRulesOne(h.Env(r), dto, item, vr), nil)
 		return

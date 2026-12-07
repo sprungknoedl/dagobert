@@ -188,7 +188,7 @@ func (h *Handler) EvidenceSave(w http.ResponseWriter, r *http.Request) {
 	// get handle to form file; JSON metadata-only saves carry no file, so a
 	// multipart-less body (ErrNotMultipart) is tolerated like ErrMissingFile
 	fr, fh, err := r.FormFile("File")
-	if err != nil && err != http.ErrMissingFile && err != http.ErrNotMultipart {
+	if err != nil && !errors.Is(err, http.ErrMissingFile) && !errors.Is(err, http.ErrNotMultipart) {
 		Warn(w, r, err)
 		return
 	}
@@ -218,7 +218,7 @@ func (h *Handler) EvidenceSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = Decode(h.Store, r, &dto, ValidateEvidence)
-	if vr, ok := err.(valid.ValidationError); err != nil && ok {
+	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		Render(w, r, http.StatusUnprocessableEntity, views.EvidencesOne(h.Env(r), dto, vr), vr)
 		return
 	} else if err != nil {
@@ -259,7 +259,7 @@ func (h *Handler) EvidenceSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	dto, attached, attachDetails, err := resolveEvidenceFile(dto, old, new, fr, fh)
-	if vr, ok := err.(valid.ValidationError); ok {
+	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		Render(w, r, http.StatusUnprocessableEntity, views.EvidencesOne(h.Env(r), dto, vr), vr)
 		return
 	} else if err != nil {

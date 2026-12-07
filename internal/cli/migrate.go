@@ -90,7 +90,7 @@ func migrateDB(force bool) error {
 
 	slog.Info("applying database migrations")
 	err = m.Up()
-	if err != nil && err != migrate.ErrNoChange {
+	if err != nil && !errors.Is(err, migrate.ErrNoChange) {
 		return err
 	}
 

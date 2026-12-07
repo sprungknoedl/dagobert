@@ -143,7 +143,7 @@ func CompileAutomationRule(rule model.AutomationRule) (AutomationRule, error) {
 		}
 	}
 	if compiled.ModuleObj == nil {
-		return AutomationRule{}, errors.New("unkown mod")
+		return AutomationRule{}, errors.New("unknown mod")
 	}
 
 	// compile condition

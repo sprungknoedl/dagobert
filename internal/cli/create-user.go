@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"syscall"
 
 	"github.com/spf13/cobra"
 	"github.com/sprungknoedl/dagobert/internal/auth"
@@ -29,7 +28,7 @@ func CreateUser(cmd *cobra.Command, args []string) error {
 
 	// Collect password securely
 	fmt.Print("Enter password: ")
-	password, err := term.ReadPassword(int(syscall.Stdin))
+	password, err := term.ReadPassword(int(os.Stdin.Fd()))
 	fmt.Println() // Add newline after password input
 	if err != nil {
 		slog.Error("failed to read password", "err", err)
@@ -83,7 +82,7 @@ func ChangePassword(cmd *cobra.Command, args []string) error {
 
 	// Collect password securely
 	fmt.Print("Enter password: ")
-	password, err := term.ReadPassword(int(syscall.Stdin))
+	password, err := term.ReadPassword(int(os.Stdin.Fd()))
 	fmt.Println() // Add newline after password input
 	if err != nil {
 		slog.Error("failed to read password", "err", err)

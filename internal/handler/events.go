@@ -252,7 +252,7 @@ func (h *Handler) EventSave(w http.ResponseWriter, r *http.Request) {
 		return ValidateEvent(&req.Event, vl)
 	})
 	dto := req.Event
-	if vr, ok := err.(valid.ValidationError); err != nil && ok {
+	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		var ev model.Event
 		var err1 error
 		if dto.ID != "new" {

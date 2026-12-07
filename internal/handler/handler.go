@@ -33,7 +33,7 @@ func openCSV(f io.ReadSeeker, numFields int) (*csv.Reader, []string, error) {
 	cr := csv.NewReader(f)
 	cr.FieldsPerRecord = numFields
 	first, err := cr.Read()
-	if perr, ok := err.(*csv.ParseError); ok && perr.Err == csv.ErrFieldCount {
+	if errors.Is(err, csv.ErrFieldCount) {
 		if _, err := f.Seek(0, io.SeekStart); err != nil {
 			return nil, nil, err
 		}
@@ -63,15 +63,15 @@ func previewCSV(f io.ReadSeeker, spec views.CSVSpec, partial bool) views.CSVPrev
 
 	// A partial upload is only the file's first 256 KiB, so its last record
 	// may be cut off: drop it, or ignore its error if nothing follows it.
-	if partial && err == io.EOF && len(rows) > 0 {
+	if partial && errors.Is(err, io.EOF) && len(rows) > 0 {
 		rows = rows[:len(rows)-1]
-	} else if partial && line > 1 && err != nil && err != io.EOF {
-		if _, next := cr.Read(); next == io.EOF {
+	} else if partial && line > 1 && err != nil && !errors.Is(err, io.EOF) {
+		if _, next := cr.Read(); errors.Is(next, io.EOF) {
 			err = io.EOF
 		}
 	}
 
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		return views.CSVPreview{Error: fmt.Sprintf("Row %d: %s", line, err)}
 	}
 	return views.CSVPreview{Rows: rows[:min(len(rows), 10)]}
@@ -137,7 +137,7 @@ func ImportCSV(store *model.Store, w http.ResponseWriter, r *http.Request, redir
 			line++
 			rec, err = cr.Read()
 		}
-		for ; err != io.EOF; line++ {
+		for ; !errors.Is(err, io.EOF); line++ {
 			var rowErr error
 			if err != nil {
 				rowErr = valid.ValidationError{"Row": valid.Condition{Name: "Row", Invalid: true, Message: err.Error()}}
@@ -147,7 +147,7 @@ func ImportCSV(store *model.Store, w http.ResponseWriter, r *http.Request, redir
 
 			if rowErr == nil {
 				imported++
-			} else if vr, ok := rowErr.(valid.ValidationError); ok {
+			} else if vr, ok := errors.AsType[valid.ValidationError](rowErr); ok {
 				slog.Warn("csv row import failed", "err", vr, "row", line, "raddr", r.RemoteAddr, "method", r.Method, "url", r.URL)
 				rowErrors = append(rowErrors, views.ImportRowError{Row: line, Message: vr.Error()})
 			} else {
@@ -347,10 +347,10 @@ func Forbidden(w http.ResponseWriter, r *http.Request) {
 
 func JoinV(errs ...error) error {
 	verrs := fp.Apply(fp.Filter(errs,
-		func(err error) bool { _, ok := err.(valid.ValidationError); return err != nil && ok }),
-		func(in error) valid.ValidationError { return in.(valid.ValidationError) })
+		func(err error) bool { _, ok := errors.AsType[valid.ValidationError](err); return ok }),
+		func(in error) valid.ValidationError { vr, _ := errors.AsType[valid.ValidationError](in); return vr })
 	other := fp.Filter(errs,
-		func(err error) bool { _, ok := err.(valid.ValidationError); return err != nil && !ok })
+		func(err error) bool { _, ok := errors.AsType[valid.ValidationError](err); return err != nil && !ok })
 	if len(other) > 0 {
 		return errors.Join(other...)
 	}

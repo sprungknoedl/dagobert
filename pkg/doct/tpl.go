@@ -5,6 +5,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -179,7 +180,7 @@ func validateXML(content []byte) error {
 	d := xml.NewDecoder(bytes.NewReader(content))
 	for {
 		if _, err := d.Token(); err != nil {
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				return nil
 			}
 			return err
@@ -374,7 +375,7 @@ func parseSharedStrings(raw []byte) ([]string, error) {
 	d := xml.NewDecoder(bytes.NewReader(raw))
 	for {
 		tok, err := d.Token()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return out, nil
 		}
 		if err != nil {
@@ -491,7 +492,7 @@ func rewriteSheet(name string, raw []byte, table []string) ([]byte, error) {
 	for {
 		start := int(d.InputOffset())
 		tok, err := d.RawToken()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
@@ -564,7 +565,7 @@ func retypeXlsx(raw []byte) ([]byte, error) {
 	for {
 		start := int(d.InputOffset())
 		tok, err := d.RawToken()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
@@ -588,7 +589,7 @@ func retypeXlsx(raw []byte) ([]byte, error) {
 			}
 			inCell = false
 			s := text.String()
-			typ, val := "", ""
+			var typ, val string
 			switch {
 			case numberRe.MatchString(s):
 				typ, val = "n", s
@@ -624,7 +625,7 @@ func retypeOds(raw []byte) ([]byte, error) {
 	for {
 		start := int(d.InputOffset())
 		tok, err := d.RawToken()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

@@ -79,7 +79,7 @@ func reverse(list any) any {
 		return list
 	}
 	out := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
-	for i := 0; i < v.Len(); i++ {
+	for i := range v.Len() {
 		out.Index(v.Len() - 1 - i).Set(v.Index(i))
 	}
 	return out.Interface()
@@ -143,7 +143,7 @@ func join(sep string, xs any) string {
 		return fmt.Sprint(xs)
 	}
 	parts := make([]string, v.Len())
-	for i := 0; i < v.Len(); i++ {
+	for i := range v.Len() {
 		parts[i] = fmt.Sprint(v.Index(i).Interface())
 	}
 	return strings.Join(parts, sep)

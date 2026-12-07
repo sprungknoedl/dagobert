@@ -34,7 +34,7 @@ func (h *Handler) CustomAttributeEdit(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CustomAttributeSave(w http.ResponseWriter, r *http.Request) {
 	dto := model.CustomAttribute{ID: r.PathValue("id")}
 	err := Decode(h.Store, r, &dto, ValidateCustomAttribute)
-	if vr, ok := err.(valid.ValidationError); err != nil && ok {
+	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		Render(w, r, http.StatusUnprocessableEntity, views.SettingsCustomAttributesOne(h.Env(r), dto, vr), nil)
 		return
 	} else if err != nil {

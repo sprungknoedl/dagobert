@@ -42,7 +42,7 @@ func TestGetUser(t *testing.T) {
 		assert.Equal(t, user, user2)
 	})
 
-	t.Run("Non-existant User", func(t *testing.T) {
+	t.Run("Non-existent User", func(t *testing.T) {
 		id := fp.Random(64)
 		user, err := db.GetUser(id)
 		assert.Zero(t, user)
@@ -85,7 +85,7 @@ func TestGetUserByLogin(t *testing.T) {
 		assert.Equal(t, user, user2)
 	})
 
-	t.Run("Non-existant User", func(t *testing.T) {
+	t.Run("Non-existent User", func(t *testing.T) {
 		user, err := db.GetUserByLogin("nobody@example.com")
 		assert.Zero(t, user)
 		assert.Equal(t, gorm.ErrRecordNotFound, err)
