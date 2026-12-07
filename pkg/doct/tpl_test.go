@@ -105,7 +105,7 @@ func TestProcessZip(t *testing.T) {
 		})
 
 		var dst bytes.Buffer
-		err := processZip(src, size, &dst, func(_ *zip.FileHeader, r io.Reader, w io.Writer) error {
+		err := processZip(src, size, &dst, nil, func(_ *zip.FileHeader, r io.Reader, w io.Writer) error {
 			_, err := io.Copy(w, r)
 			return err
 		})
@@ -122,7 +122,7 @@ func TestProcessZip(t *testing.T) {
 		})
 
 		var dst bytes.Buffer
-		err := processZip(src, size, &dst, func(hdr *zip.FileHeader, r io.Reader, w io.Writer) error {
+		err := processZip(src, size, &dst, nil, func(hdr *zip.FileHeader, r io.Reader, w io.Writer) error {
 			if hdr.Name == "content.xml" {
 				_, err := io.WriteString(w, "world")
 				return err
@@ -140,7 +140,7 @@ func TestProcessZip(t *testing.T) {
 		src, size := buildZip(t, map[string]string{"a.xml": "x", "b.xml": "y"})
 
 		var dst bytes.Buffer
-		err := processZip(src, size, &dst, func(_ *zip.FileHeader, r io.Reader, w io.Writer) error {
+		err := processZip(src, size, &dst, nil, func(_ *zip.FileHeader, r io.Reader, w io.Writer) error {
 			_, err := io.Copy(w, r)
 			return err
 		})
@@ -158,7 +158,7 @@ func TestProcessZip(t *testing.T) {
 		sentinel := errors.New("processor failed")
 
 		var dst bytes.Buffer
-		err := processZip(src, size, &dst, func(_ *zip.FileHeader, _ io.Reader, _ io.Writer) error {
+		err := processZip(src, size, &dst, nil, func(_ *zip.FileHeader, _ io.Reader, _ io.Writer) error {
 			return sentinel
 		})
 		assert.ErrorIs(t, err, sentinel)
@@ -169,7 +169,7 @@ func TestProcessZip(t *testing.T) {
 
 func TestOfficeTplMetadataMs(t *testing.T) {
 	path := writeTempDocx(t, `<w:document><w:body><w:p><w:r><w:t>hello</w:t></w:r></w:p></w:body></w:document>`)
-	tpl, err := LoadMsTemplate(path)
+	tpl, err := Load(path)
 	require.NoError(t, err)
 
 	assert.Equal(t, "test.docx", tpl.Name())
@@ -180,7 +180,7 @@ func TestOfficeTplMetadataMs(t *testing.T) {
 func TestRenderMs(t *testing.T) {
 	t.Run("substitutes template data", func(t *testing.T) {
 		path := writeTempDocx(t, `<w:document><w:body><w:p><w:r><w:t>{{.Name}}</w:t></w:r></w:p></w:body></w:document>`)
-		tpl, err := LoadMsTemplate(path)
+		tpl, err := Load(path)
 		require.NoError(t, err)
 
 		var out bytes.Buffer
@@ -192,7 +192,7 @@ func TestRenderMs(t *testing.T) {
 	t.Run("xml funcmap escapes special characters", func(t *testing.T) {
 		// The walker adds | xml automatically; verify it actually escapes.
 		path := writeTempDocx(t, `<w:document>{{.Name}}</w:document>`)
-		tpl, err := LoadMsTemplate(path)
+		tpl, err := Load(path)
 		require.NoError(t, err)
 
 		var out bytes.Buffer
@@ -219,7 +219,7 @@ func TestRenderMs(t *testing.T) {
 		require.NoError(t, zw.Close())
 		require.NoError(t, f.Close())
 
-		tpl, err := LoadMsTemplate(path)
+		tpl, err := Load(path)
 		require.NoError(t, err)
 
 		var out bytes.Buffer
@@ -230,7 +230,7 @@ func TestRenderMs(t *testing.T) {
 
 	t.Run("missing key returns error", func(t *testing.T) {
 		path := writeTempDocx(t, `<w:document>{{.Missing}}</w:document>`)
-		tpl, err := LoadMsTemplate(path)
+		tpl, err := Load(path)
 		require.NoError(t, err)
 
 		var out bytes.Buffer
@@ -238,15 +238,15 @@ func TestRenderMs(t *testing.T) {
 	})
 }
 
-func TestLoadMsTemplate(t *testing.T) {
+func TestLoadDocx(t *testing.T) {
 	t.Run("missing file", func(t *testing.T) {
-		_, err := LoadMsTemplate("/nonexistent/path/file.docx")
+		_, err := Load("/nonexistent/path/file.docx")
 		assert.Error(t, err)
 	})
 
 	t.Run("invalid Go template syntax", func(t *testing.T) {
 		path := writeTempDocx(t, `<w:document>{{invalid }</w:document>`)
-		_, err := LoadMsTemplate(path)
+		_, err := Load(path)
 		assert.Error(t, err)
 	})
 
@@ -258,14 +258,14 @@ func TestLoadMsTemplate(t *testing.T) {
 			`<w:r><w:t>{{ .A</w:t></w:r>`+
 			`<w:hyperlink><w:r><w:t>b }}</w:t></w:r></w:hyperlink>`+
 			`</w:p></w:document>`)
-		_, err := LoadMsTemplate(path)
+		_, err := Load(path)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invalid XML")
 	})
 
 	t.Run("legacy tr marker gets migration hint", func(t *testing.T) {
 		path := writeTempDocx(t, `<w:document><w:p><w:t>{{tr range .X }}</w:t></w:p></w:document>`)
-		_, err := LoadMsTemplate(path)
+		_, err := Load(path)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "legacy")
 	})
@@ -281,7 +281,7 @@ func TestRenderLoop(t *testing.T) {
 		`<w:tr><w:tc><w:p><w:r><w:t>{{ end }}</w:t></w:r></w:p></w:tc></w:tr>`+
 		`</w:tbl></w:body></w:document>`)
 
-	tpl, err := LoadMsTemplate(path)
+	tpl, err := Load(path)
 	require.NoError(t, err)
 
 	var out bytes.Buffer
@@ -302,17 +302,16 @@ func TestRenderLoop(t *testing.T) {
 // --- shipped templates ---------------------------------------------------------
 
 func TestLoadShippedTemplates(t *testing.T) {
-	cases := map[string]func(string) (Template, error){
-		"../../templates/Demo Word Report.docx":  LoadMsTemplate,
-		"../../templates/Demo Writer Report.odt": LoadLibreTemplate,
-		"../../templates/Demo Calc Report.ods":   LoadLibreTemplate,
-	}
-	for path, loadFn := range cases {
+	for _, path := range []string{
+		"../../templates/Demo Word Report.docx",
+		"../../templates/Demo Writer Report.odt",
+		"../../templates/Demo Calc Report.ods",
+	} {
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			if _, err := os.Stat(path); err != nil {
 				t.Skipf("template not present: %v", err)
 			}
-			_, err := loadFn(path)
+			_, err := Load(path)
 			assert.NoError(t, err)
 		})
 	}
@@ -322,7 +321,7 @@ func TestLoadShippedTemplates(t *testing.T) {
 
 func TestOfficeTplMetadataLibre(t *testing.T) {
 	path := writeTempOdt(t, `<office:document-content><text:p>hello</text:p></office:document-content>`)
-	tpl, err := LoadLibreTemplate(path)
+	tpl, err := Load(path)
 	require.NoError(t, err)
 
 	assert.Equal(t, "test.odt", tpl.Name())
@@ -333,7 +332,7 @@ func TestOfficeTplMetadataLibre(t *testing.T) {
 func TestRenderLibre(t *testing.T) {
 	t.Run("substitutes template data", func(t *testing.T) {
 		path := writeTempOdt(t, `<office:document-content><text:p>{{.Name}}</text:p></office:document-content>`)
-		tpl, err := LoadLibreTemplate(path)
+		tpl, err := Load(path)
 		require.NoError(t, err)
 
 		var out bytes.Buffer
@@ -344,7 +343,7 @@ func TestRenderLibre(t *testing.T) {
 
 	t.Run("missing key returns error", func(t *testing.T) {
 		path := writeTempOdt(t, `<office:document-content>{{.Missing}}</office:document-content>`)
-		tpl, err := LoadLibreTemplate(path)
+		tpl, err := Load(path)
 		require.NoError(t, err)
 
 		var out bytes.Buffer
@@ -352,15 +351,136 @@ func TestRenderLibre(t *testing.T) {
 	})
 }
 
-func TestLoadLibreTemplate(t *testing.T) {
+func TestLoadOdt(t *testing.T) {
 	t.Run("missing file", func(t *testing.T) {
-		_, err := LoadLibreTemplate("/nonexistent/path/file.odt")
+		_, err := Load("/nonexistent/path/file.odt")
 		assert.Error(t, err)
 	})
 
 	t.Run("invalid Go template syntax", func(t *testing.T) {
 		path := writeTempOdt(t, `<office:document-content>{{invalid }</office:document-content>`)
-		_, err := LoadLibreTemplate(path)
+		_, err := Load(path)
 		assert.Error(t, err)
 	})
+}
+
+// --- XLSX / ODS ----------------------------------------------------------------
+
+func writeZip(t *testing.T, name string, files map[string]string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
+	r, size := buildZip(t, files)
+	b := make([]byte, size)
+	_, err := r.ReadAt(b, 0)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, b, 0o600))
+	return path
+}
+
+func renderZip(t *testing.T, path string, data any) []byte {
+	t.Helper()
+	tpl, err := Load(path)
+	require.NoError(t, err)
+	var buf bytes.Buffer
+	require.NoError(t, tpl.Render(&buf, data, nil))
+	return buf.Bytes()
+}
+
+const xlsxRels = `<Relationships><Relationship Id="rId1" Type="x/worksheet" Target="worksheets/sheet1.xml"/>` +
+	`<Relationship Id="rId2" Type="x/sharedStrings" Target="sharedStrings.xml"/>` +
+	`<Relationship Id="rId3" Type="x/calcChain" Target="calcChain.xml"/></Relationships>`
+const xlsxTypes = `<Types><Override PartName="/xl/worksheets/sheet1.xml" ContentType="a"/>` +
+	`<Override PartName="/xl/sharedStrings.xml" ContentType="b"/><Override PartName="/xl/calcChain.xml" ContentType="c"/></Types>`
+
+func xlsxFiles(sheet1, sst string) map[string]string {
+	return map[string]string{
+		"xl/worksheets/sheet1.xml":   sheet1,
+		"xl/sharedStrings.xml":       sst,
+		"xl/calcChain.xml":           `<calcChain/>`,
+		"xl/_rels/workbook.xml.rels": xlsxRels,
+		"[Content_Types].xml":        xlsxTypes,
+	}
+}
+
+func TestRenderXlsx(t *testing.T) {
+	sst := `<sst><si><r><t>{{ .Case.</t></r><r><t>Name }}</t></r></si><si><t>{{ range .Items }}</t></si><si><t>{{ .V }}</t></si><si><t>{{ end }}</t></si></sst>`
+	sheet := `<worksheet><dimension ref="A1:C2"/><sheetData>` +
+		`<row r="1"><c r="A1" s="3" t="s"><v>0</v></c></row>` +
+		`<row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2" s="4" t="s"><v>2</v></c><c r="C2" t="s"><v>3</v></c></row>` +
+		`</sheetData></worksheet>`
+	path := writeZip(t, "r.xlsx", xlsxFiles(sheet, sst))
+	out := renderZip(t, path, map[string]any{
+		"Case":  map[string]any{"Name": "Acme"},
+		"Items": []map[string]any{{"V": "42"}, {"V": "3.5"}, {"V": "true"}, {"V": "abc"}},
+	})
+
+	got := readFromZip(t, out, "xl/worksheets/sheet1.xml")
+	assert.Contains(t, got, `<c s="3" t="inlineStr"><is><t xml:space="preserve">Acme</t></is></c>`)
+	assert.Equal(t, 5, strings.Count(got, "<row"))
+	assert.NotContains(t, got, ` r="`)
+	assert.NotContains(t, got, "dimension")
+	assert.Contains(t, got, `<c s="4" t="n"><v>42</v></c>`)
+	assert.Contains(t, got, `<c s="4" t="n"><v>3.5</v></c>`)
+	assert.Contains(t, got, `<c s="4" t="b"><v>1</v></c>`)
+	assert.Contains(t, got, `<c s="4" t="inlineStr"><is><t xml:space="preserve">abc</t></is></c>`)
+
+	zr, err := zip.NewReader(bytes.NewReader(out), int64(len(out)))
+	require.NoError(t, err)
+	for _, f := range zr.File {
+		assert.NotEqual(t, "xl/sharedStrings.xml", f.Name)
+		assert.NotEqual(t, "xl/calcChain.xml", f.Name)
+	}
+	for _, name := range []string{"xl/_rels/workbook.xml.rels", "[Content_Types].xml"} {
+		part := readFromZip(t, out, name)
+		assert.NotContains(t, part, "sharedStrings")
+		assert.NotContains(t, part, "calcChain")
+		assert.Contains(t, part, "sheet1.xml")
+	}
+}
+
+func TestRenderXlsxMultiSheetNoCalcChain(t *testing.T) {
+	files := xlsxFiles(
+		`<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>`,
+		`<sst><si><t>{{ .A }}</t></si></sst>`)
+	delete(files, "xl/calcChain.xml")
+	files["xl/worksheets/sheet2.xml"] = `<worksheet><sheetData><row><c t="inlineStr"><is><t>{{ .B }}</t></is></c></row></sheetData></worksheet>`
+	out := renderZip(t, writeZip(t, "m.xlsx", files), map[string]any{"A": "one", "B": "two"})
+	assert.Contains(t, readFromZip(t, out, "xl/worksheets/sheet1.xml"), ">one<")
+	assert.Contains(t, readFromZip(t, out, "xl/worksheets/sheet2.xml"), ">two<")
+}
+
+func TestLoadXlsxErrors(t *testing.T) {
+	sst := `<sst><si><t>a</t></si><si><t>b</t></si><si><t>c</t></si></sst>`
+	sheet := func(idx string) string {
+		return `<worksheet><sheetData><row><c t="s"><v>` + idx + `</v></c></row></sheetData></worksheet>`
+	}
+
+	_, err := Load(writeZip(t, "a.xlsx", xlsxFiles(sheet("9"), sst)))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "9")
+	assert.Contains(t, err.Error(), "3 entries")
+
+	_, err = Load(writeZip(t, "b.xlsx", xlsxFiles(sheet("x"), sst)))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "sheet1.xml")
+
+	files := xlsxFiles(sheet("0"), sst)
+	delete(files, "xl/_rels/workbook.xml.rels")
+	_, err = Load(writeZip(t, "c.xlsx", files))
+	require.Error(t, err)
+
+	_, err = Load(writeZip(t, "d.xlsx", map[string]string{"foo.xml": "<a/>"}))
+	require.ErrorContains(t, err, "no content part")
+}
+
+func TestRenderOdsRetype(t *testing.T) {
+	content := `<office:document-content><table:table><table:table-row>` +
+		`<table:table-cell office:value-type="string" calcext:value-type="string"><text:p>{{ .A }}</text:p></table:table-cell>` +
+		`<table:table-cell office:value-type="string"><text:p>{{ .B }}</text:p></table:table-cell>` +
+		`</table:table-row></table:table></office:document-content>`
+	out := renderZip(t, writeTempOffice(t, ".ods", "content.xml", content), map[string]any{"A": "42", "B": "abc"})
+	got := readFromZip(t, out, "content.xml")
+	assert.Contains(t, got, `office:value-type="float" calcext:value-type="float" office:value="42"></table:table-cell>`)
+	assert.Contains(t, got, `<text:p>abc</text:p>`)
+	assert.NotContains(t, got, "<text:p>42")
 }

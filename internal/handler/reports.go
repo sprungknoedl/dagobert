@@ -26,21 +26,7 @@ func LoadTemplate(name string) (doct.Template, error) {
 		return nil, errors.New("invalid template")
 	}
 
-	path := filepath.Join(model.DataDir, "templates", name)
-	switch filepath.Ext(name) {
-	case ".ods":
-		fallthrough
-	case ".odp":
-		fallthrough
-	case ".odt":
-		return doct.LoadLibreTemplate(path)
-
-	case ".docx":
-		return doct.LoadMsTemplate(path)
-
-	default:
-		return nil, errors.New("invalid template")
-	}
+	return doct.Load(filepath.Join(model.DataDir, "templates", name))
 }
 
 func (h *Handler) ReportDialog(w http.ResponseWriter, r *http.Request) {

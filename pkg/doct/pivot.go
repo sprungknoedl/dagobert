@@ -185,14 +185,16 @@ func findChains(markers []marker) ([]chain, error) {
 }
 
 var (
-	// rowTags are table rows in OOXML (w:tr) and ODF (table:table-row, used by
-	// both Writer tables and Calc sheets). Rows are wrapped instead of sibling-
-	// hoisted: repeating a row's cells would change the column count.
-	rowTags = map[string]bool{"tr": true, "table-row": true}
+	// rowTags are table rows in OOXML (w:tr, worksheet row) and ODF
+	// (table:table-row, used by both Writer tables and Calc sheets). Rows are
+	// wrapped instead of sibling-hoisted: repeating a row's cells would change
+	// the column count.
+	rowTags = map[string]bool{"tr": true, "row": true, "table-row": true}
 
 	// cellTags guard dissolution: an OOXML table cell must keep at least one
-	// paragraph, so the last block child of a cell is never dissolved.
-	cellTags = map[string]bool{"tc": true, "table-cell": true, "covered-table-cell": true}
+	// paragraph (a worksheet cell its <is>), so the last child of a cell is
+	// never dissolved.
+	cellTags = map[string]bool{"tc": true, "c": true, "table-cell": true, "covered-table-cell": true}
 )
 
 // anchorOf returns the child of lca whose span contains pos, or nil when pos
