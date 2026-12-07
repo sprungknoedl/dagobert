@@ -4,7 +4,7 @@
 
 TAILWIND_VERSION     = 4.3.3
 DAISYUI_VERSION      = 5.7.37
-GOLANGCI_LINT_VERSION = 2.13.2
+GOLANGCI_LINT_VERSION = 2.15.0
 
 # Supply-chain pinning: these binaries/plugins are downloaded from GitHub
 # releases during build-web and end up embedded + served, so each is pinned to a
@@ -18,10 +18,10 @@ TAILWIND_SHA_linux_x64   = dc61b3ac6b8c9ca874c0cc4c57b2409791a64c5540404ca5f5367
 DAISYUI_SHA              = cac228b0060dd62971e94d410f40bb80e3d40529bf38c92395fb77a4cb153a43
 DAISYUI_THEME_SHA        = abf84fdcae23840cdd08c01fcf2305836db13f7e13c102a27bbe974e739bc119
 
-GOLANGCI_LINT_SHA_darwin_arm64 = f4bf83f0b64f055c42b28fc9a38861839f69c096e61c788e72dfaae412011789
-GOLANGCI_LINT_SHA_darwin_amd64 = 8a13aaf9cbbb1dee52824e862cf0d0720e5bb97c1f4260d1e51623a09492b57b
-GOLANGCI_LINT_SHA_linux_arm64  = a2a4e0065aa41be71f7c5ac90f271b61751331e5d04314e62afe4027855f0893
-GOLANGCI_LINT_SHA_linux_amd64  = 2277d43b98ec0054280f2ac26b53268bae97682444678a59a657dd565da021d6
+GOLANGCI_LINT_SHA_darwin_arm64 = d1e409481a8ca846c4bc97e781eb5cb1bd5c23353a0b3977a1cbda1b1b6447d5
+GOLANGCI_LINT_SHA_darwin_amd64 = 767b899a28285e88ded2823d5dcc4bc5ef681173eb2d80f029a7b17ee4ece3b8
+GOLANGCI_LINT_SHA_linux_arm64  = b4d8f17068b35ee6060cc2f69a16fb48740d706fbba81661c318649c114a6998
+GOLANGCI_LINT_SHA_linux_amd64  = 9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea
 
 # Export validation: external validators for the OpenIOC / STIX indicator
 # exports. The OpenIOC 1.1 XSD is vendored under pkg/openioc/testdata; the STIX
