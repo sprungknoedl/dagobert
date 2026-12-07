@@ -270,6 +270,7 @@ func Run(cmd *cobra.Command, args []string) {
 	secured.HandleFunc("GET /cases/{cid}/notes/import/csv", h.NoteImport)
 	secured.HandleFunc("POST /cases/{cid}/notes/import/csv", h.NoteImport)
 	secured.HandleFunc("GET /cases/{cid}/notes/{id}", h.NoteEdit)
+	secured.HandleFunc("GET /cases/{cid}/notes/{id}/download", h.NoteDownload)
 	secured.HandleFunc("POST /cases/{cid}/notes/{id}", h.NoteSave)
 	secured.HandleFunc("DELETE /cases/{cid}/notes/{id}", h.NoteDelete)
 

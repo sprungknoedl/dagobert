@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"time"
 
 	"github.com/sprungknoedl/dagobert/internal/model"
@@ -59,6 +60,28 @@ func (h *Handler) NoteExport(w http.ResponseWriter, r *http.Request) {
 	if err := cw.Error(); err != nil {
 		slog.Error("failed to write note export csv", "err", err, "raddr", r.RemoteAddr, "case", cid)
 	}
+}
+
+var unsafeFilenameChars = regexp.MustCompile(`[/\\:*?"<>|\x00-\x1f\x7f]`)
+
+func (h *Handler) NoteDownload(w http.ResponseWriter, r *http.Request) {
+	cid := r.PathValue("cid")
+	obj, err := h.Store.GetNote(cid, r.PathValue("id"))
+	if errors.Is(err, model.ErrNotFound) {
+		NotFound(w, r, err)
+		return
+	} else if err != nil {
+		Err(w, r, err)
+		return
+	}
+
+	kase := GetCase(h.Store, r)
+	filename := unsafeFilenameChars.ReplaceAllString(
+		fmt.Sprintf("%s - %s - %s.md", time.Now().Format("20060102"), kase.Name, obj.Title), "_")
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
+	w.WriteHeader(http.StatusOK)
+	_, _ = fmt.Fprintf(w, "# %s\n\n%s", obj.Title, obj.Description)
 }
 
 func (h *Handler) NoteImport(w http.ResponseWriter, r *http.Request) {

@@ -408,18 +408,29 @@ up.compiler('textarea[data-markdown]', (textarea) => {
         mode: 'ir',
         lang: 'en_US',
         icon: null, // toolbar is hidden; skips loading dist/js/icons/*.js
-        cdn: '/public/assets/vendor/vditor-3.11.2',
+        cdn: '/public/assets/vendor/vditor-4.0.1',
         value: textarea.value,
         toolbar: [],
         cache: { enable: false },
         preview: {
             hljs: { enable: false },
-            theme: { current: 'dagobert', path: '/public/assets/vendor/vditor-3.11.2/dist/css/content-theme' },
+            // without highlighting the preview under an open code block just repeats its source
+            markdown: { codeBlockPreview: false },
+            // no content theme file: the editor is styled in dagobert.css
+            theme: { current: '' },
         },
         // a floor only; CSS grows the editor into whatever room the drawer has
         // spare, see .form-control:has(> .vditor)
         minHeight: 320,
         input: (value) => { textarea.value = value; },
+        // goldmark renders CommonMark plus GFM, so switch off Lute's other
+        // extensions and re-render; otherwise the editor shows syntax the saved note won't
+        after: () => {
+            const lute = editor.vditor.lute;
+            ['SetFootnotes', 'SetToC', 'SetEmoji', 'SetInlineMath', 'SetYamlFrontMatter',
+                'SetKramdownBlockIAL', 'SetKramdownSpanIAL'].forEach((f) => lute[f](false));
+            editor.setValue(textarea.value);
+        },
     });
     return () => {
         editor.destroy();

@@ -33,6 +33,11 @@ templ NotesMany(env Env, rows []model.Note) {
 								</td>
 								<td class="text-right align-top">
 									<div class="join">
+										if url, ok := env.Allowed("GET", env.Route+row.ID+"/download"); ok {
+											@externalBtn(url, "") {
+												<i class="ph ph-5 ph-download-simple"></i>
+											}
+										}
 										@defaultActionBtns(env, env.Route+row.ID)
 									</div>
 								</td>

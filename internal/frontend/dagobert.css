@@ -14,7 +14,7 @@ mark, and third-party library reskins.
 @import './phosphor-2.1.2.css';
 @import './unpoly-3.14.3.css';
 @import './vis-timeline-8.5.1.css';
-@import './vditor-3.11.2.css';
+@import './vditor-4.0.1.css';
 
 @import 'tailwindcss';
 @plugin "@tailwindcss/typography";
@@ -135,6 +135,7 @@ things needing attention reach for a saturated colour.
     --color-base-100: #FFFFFF;             /* card/panel face */
     --color-base-200: var(--blue-grey-50); /* the page ground */
     --color-base-300: var(--blue-grey-100); /* borders, inert fills */
+    --color-code: var(--blue-grey-100);    /* code chips and blocks: base-300 here, see the dark theme */
     --color-base-content: var(--blue-grey-900); /* body text */
     --color-primary: var(--teal-700);      /* buttons, links, the active nav item */
     --color-primary-content: #FFFFFF;
@@ -172,6 +173,10 @@ things needing attention reach for a saturated colour.
     --color-base-100: color-mix(in oklab, var(--blue-grey-800) 45%, black); /* panel faces, lighter than the ground */
     --color-base-200: color-mix(in oklab, var(--blue-grey-900) 45%, black); /* the page ground */
     --color-base-300: color-mix(in oklab, var(--blue-grey-700) 45%, black); /* borders, inert fills */
+    /* the dark base steps sit within ~1.1:1 of each other, too close for a fill
+       to read; the same step mixed less toward black matches the light theme's
+       ~1.3:1 between code and the panel */
+    --color-code: color-mix(in oklab, var(--blue-grey-700) 65%, black);
     /* One step dimmer than the lightest blue-grey — against a background this
        dark, blue-grey-100 measured ~15:1 and read as glaring. blue-grey-200
        still clears AAA (~12:1) comfortably. */
@@ -424,6 +429,156 @@ needs !important because Vditor writes its own inline height on the element.
     flex: 1 0 auto;
 }
 
+/*
+THE MARKDOWN EDITOR
+Vditor's content theme (stock: light.css, not loaded). Ties the editor to the
+daisyUI tokens and matches the prose rendering of the saved markdown.
+*/
+
+.vditor {
+    --border-color: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+    --second-color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+    --toolbar-icon-color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+    --heading-border-color: var(--color-base-300);
+    --panel-background-color: var(--color-base-100);
+    --toolbar-background-color: var(--color-base-100);
+    --textarea-background-color: var(--color-base-100);
+    --textarea-text-color: var(--color-base-content);
+    --ir-heading-color: var(--color-base-content);
+    --ir-title-color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+    --ir-bi-color: var(--color-accent);
+    --ir-link-color: var(--color-info);
+    --ir-bracket-color: var(--color-info);
+    --ir-paren-color: var(--color-warning);
+    --blockquote-color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+    border-radius: var(--radius-field);
+    /* the content pane paints square corners over the rounded border otherwise */
+    overflow: hidden;
+}
+
+.vditor-toolbar {
+    display: none;
+}
+
+.vditor-reset {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    color: var(--color-base-content);
+    line-height: 1.75;
+}
+
+/* vditor centers the content in a max-width column via inline styles;
+   match the plain textarea instead: full width, modest padding */
+.vditor-ir .vditor-reset {
+    max-width: none !important;
+    padding: 0.5rem 0.75rem !important;
+}
+
+.vditor-reset h1,
+.vditor-reset h2,
+.vditor-reset h3,
+.vditor-reset h4,
+.vditor-reset h5,
+.vditor-reset h6 {
+    font-family: var(--font-serif);
+    font-weight: 600;
+}
+.vditor-reset h1 {
+    font-size: 2.25em;
+    margin-top: 0;
+    margin-bottom: 0.9em;
+}
+.vditor-reset h2 {
+    font-size: 1.5em;
+    margin-top: 2em;
+    margin-bottom: 1em;
+}
+.vditor-reset h3 {
+    font-size: 1.25em;
+    margin-top: 1.6em;
+    margin-bottom: 0.6em;
+}
+
+.vditor-reset p,
+.vditor-reset ul,
+.vditor-reset ol {
+    margin-top: 1.25em;
+    margin-bottom: 1.25em;
+}
+.vditor-reset li {
+    margin-top: 0.5em;
+    margin-bottom: 0.5em;
+}
+
+.vditor-ir .vditor-reset > :first-child {
+    margin-top: 0;
+}
+
+.vditor-reset hr {
+    background-color: var(--color-base-300);
+}
+
+.vditor-reset blockquote {
+    color: var(--blockquote-color);
+    border-left: 0.25em solid var(--color-base-300);
+}
+
+.vditor-reset table tr {
+    border-top: 1px solid var(--color-base-300);
+    background-color: var(--color-base-100);
+}
+.vditor-reset table td,
+.vditor-reset table th {
+    border: 1px solid var(--color-base-300);
+}
+.vditor-reset table tbody tr:nth-child(2n) {
+    background-color: var(--color-base-200);
+}
+
+.vditor-ir .vditor-ir__marker,
+.vditor-ir .vditor-ir__marker--pre .vditor-reset {
+    font-family: var(--font-mono);
+}
+
+/* the H1-H6 gutter markers only half-show inside our slim padding */
+.vditor-ir .vditor-reset > :is(h1, h2, h3, h4, h5, h6)::before {
+    content: none;
+}
+
+/*
+CODE IN MARKDOWN
+A quiet fill in the editor and the saved note alike, never the inverted
+neutral panel: a full-width inverted band is what the dark theme rules out.
+--color-code is the fill step, see the theme blocks. The :not()s outrank
+vditor's own code rule.
+*/
+
+.prose code,
+.vditor-reset code:not(.hljs):not(.highlight-chroma) {
+    font-family: var(--font-mono);
+    color: var(--color-base-content);
+    background-color: var(--color-code);
+    background-image: none;
+    border: 0;
+    border-radius: var(--radius-selector);
+    padding: 0.2em 0.4em;
+}
+
+.prose pre {
+    color: var(--color-base-content);
+    background-color: var(--color-code);
+    border-radius: var(--radius-box);
+}
+
+.prose pre code {
+    padding: 0;
+}
+
+.vditor-reset pre > code:not(.hljs):not(.highlight-chroma) {
+    border-radius: var(--radius-box);
+    padding: 0.875em 1.15em;
+}
+
 .form-foot {
     flex: none;
     display: flex;
@@ -501,6 +656,44 @@ the compiler in dagobert.js adds .overflowing and the show more/less toggle.
 
 .markdown-preview.expanded {
     max-height: none;
+}
+
+/* prose zeroes its own first child's margin; the wrapper hides ours from it */
+.markdown-preview > :first-child {
+    margin-top: 0;
+}
+
+/* the outer .table's rules reach into a markdown table too (row padding,
+   accent header rule, muted nowrap headers, cell borders); hand it back to
+   prose, and scroll a wide one rather than widen the column */
+.table .prose table {
+    display: block;
+    overflow-x: auto;
+    font-size: inherit;
+}
+
+.table .prose thead {
+    font-size: inherit;
+    white-space: normal;
+}
+
+.table .prose :is(th, td) {
+    padding: 0.375rem 0.75rem;
+    vertical-align: top;
+    border-bottom: 0;
+}
+
+.table .prose :is(th, td):first-child {
+    padding-inline-start: 0;
+}
+
+.prose li:has(> input[type=checkbox]:first-child) {
+    list-style: none;
+}
+
+.prose li > input[type=checkbox]:first-child {
+    margin: 0 0.5em 0 -1.25em;
+    accent-color: var(--color-primary);
 }
 
 /*
