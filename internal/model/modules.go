@@ -7,11 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
-	"strings"
 
 	"github.com/a-h/templ"
-	"github.com/sprungknoedl/dagobert/pkg/fp"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -200,24 +197,30 @@ func (store *Store) PushJob(obj Job) error {
 // PopJob atomically claims the oldest scheduled job for one of the given
 // modules, flipping it Scheduled→Running and returning it in a single
 // UPDATE ... RETURNING. The single statement is what prevents two pool workers
-// from claiming the same job (see TestPopJobConcurrent).
+// from claiming the same job (see TestPopJob). A worker that loses the race
+// gets gorm.ErrRecordNotFound, same as an idle poll.
 //
 // Because RETURNING yields only the jobs row's own columns, the returned Job
 // has its scalar fields set (including CaseID) but its Case association is NOT
 // preloaded — unlike GetJobs, which Preloads it. The runner
 // populates job.Case from job.CaseID after popping, so modules can rely on it.
 func (store *Store) PopJob(modules []string) (Job, error) {
-	// slices are not supported as parameterized arguments in database/sql and sqlite.
-	// we have to use a workaround to pass the list of modules as a single argument.
-	re := regexp.MustCompile("^[()a-zA-Z0-9_ ]+$")
-	for _, m := range modules {
-		if !re.MatchString(m) {
-			return Job{}, fmt.Errorf("invalid module name: %q", m)
-		}
+	// the UPDATE takes SQLite's write lock even when it matches nothing, so
+	// idle polls would queue behind every other writer. A read needs no lock
+	// in WAL mode.
+	//
+	// "name IN ?" with a slice only works because GORM expands it into
+	// (?,?,...) itself; database/sql and the sqlite driver can't bind a slice.
+	var found int
+	tx := store.DB.Model(Job{}).Select("1").Where("status = ? AND name IN ?", "Scheduled", modules).Limit(1).Scan(&found)
+	if tx.Error != nil {
+		return Job{}, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return Job{}, gorm.ErrRecordNotFound
 	}
 
-	modules = fp.Apply(modules, func(s string) string { return "'" + s + "'" })
-	rowid := store.DB.Model(Job{}).Select("min(rowid)").Where("status = ? and name in ("+strings.Join(modules, ", ")+")", "Scheduled")
+	rowid := store.DB.Model(Job{}).Select("min(rowid)").Where("status = ? AND name IN ?", "Scheduled", modules)
 
 	obj := Job{}
 	err := store.DB.Model(&obj).
