@@ -191,10 +191,10 @@ of these.
   for actual long forms — a two-button confirm or a short dialog just renders as plain content in
   Unpoly's own padded box.
 - **The brand mark.** An engraved portrait of a top-hatted duck in a circular medallion
-  (`.medallion`), in the sidebar at 32px and in empty states at 96–112px. The
-  only picture in the whole app; it doesn't change between themes (its own cream paper and ink are
-  baked into the file). Its ring is a plain `box-shadow`, simplified from an earlier three-layer
-  ring to two — full visual redesign of the mark for the plainer look is a separate, future task.
+  (`.medallion`), in the sidebar at 32px and on the sign-in page. Empty states (96–128px) use
+  `shrug.webp`, the same duck shrugging, in the same medallion. These are the only pictures in the
+  app; they don't change between themes (cream paper and ink are baked into the files).
+  Its ring is a plain `box-shadow`, simplified from an earlier three-layer ring to two — full visual redesign of the mark for the plainer look is a separate, future task.
 - **Third-party library reskins** — `dagobert-vis.css` (vis-timeline event histogram, vis-network
   lateral-movement graph) and `dagobert-choices.css` (the Choices.js multi-select). None of these
   libraries ship a stylesheet that fits a themed app, so they're skinned property-by-property

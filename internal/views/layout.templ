@@ -254,7 +254,7 @@ func themeToggleIcon(theme string) string {
 templ sidebar(env Env, title string) {
 	<aside class="is-drawer-close:w-14 is-drawer-open:w-64 bg-base-100 flex flex-col items-start min-h-full">
 		<div class="p-3 flex items-center justify-center w-full">
-			@medallion("is-drawer-close:w-8 is-drawer-open:w-24")
+			@medallion("mark.webp", "is-drawer-close:w-8 is-drawer-open:w-24")
 		</div>
 		<ul class="menu w-full gap-px">
 			<li class="menu-title is-drawer-close:hidden">Workspace</li>
@@ -408,7 +408,7 @@ templ typeIcon(list []model.ValueListItem, value string) {
 templ emptyTable(env Env, voice string, desc string) {
 	<tr>
 		<td colspan="100" class="text-center py-16 px-8">
-			@medallion("medallion w-32 h-32 mx-auto")
+			@medallion("shrug.webp", "medallion w-32 h-32 mx-auto")
 			if voice != "" {
 				<section class="text-2xl font-semibold">{ voice }</section>
 			}
