@@ -247,11 +247,13 @@ func (h *Handler) EventSave(w http.ResponseWriter, r *http.Request) {
 		Assets     []string
 		Indicators []string
 	}
-	req := eventRequest{Event: model.Event{ID: r.PathValue("id"), CaseID: r.PathValue("cid")}}
+	req := eventRequest{}
 	err := Decode(h.Store, r, &req, func(req *eventRequest, vl model.ValueLists) valid.ValidationError {
 		return ValidateEvent(&req.Event, vl)
 	})
 	dto := req.Event
+	// the URL wins over IDs in the body, as the permission check only sees the URL
+	dto.ID, dto.CaseID = r.PathValue("id"), r.PathValue("cid")
 	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		var ev model.Event
 		var err1 error

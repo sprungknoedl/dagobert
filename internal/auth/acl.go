@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/casbin/casbin/v2"
 	cm "github.com/casbin/casbin/v2/model"
@@ -73,7 +74,10 @@ func (acl *ACL) Protect(next http.Handler) http.Handler {
 			uid = usr.ID
 		}
 
-		if !acl.Allowed(uid, r.URL.Path, r.Method) {
+		// rules match the decoded path but the router splits the encoded one, so
+		// /cases/A%2F..%2FB/ would pass as case A and reach handlers as "A/../B"
+		encodedSlash := strings.Contains(strings.ToLower(r.URL.EscapedPath()), "%2f")
+		if encodedSlash || !acl.Allowed(uid, r.URL.Path, r.Method) {
 			slog.Warn(http.StatusText(http.StatusForbidden),
 				"raddr", r.RemoteAddr,
 				"uid", uid,

@@ -333,8 +333,10 @@ func (h *Handler) IndicatorEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) IndicatorSave(w http.ResponseWriter, r *http.Request) {
-	dto := model.Indicator{ID: r.PathValue("id"), CaseID: r.PathValue("cid")}
+	dto := model.Indicator{}
 	err := Decode(h.Store, r, &dto, ValidateIndicator)
+	// the URL wins over IDs in the body, as the permission check only sees the URL
+	dto.ID, dto.CaseID = r.PathValue("id"), r.PathValue("cid")
 	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		Render(w, r, http.StatusUnprocessableEntity, views.IndicatorsOne(h.Env(r), dto, views.IndicatorOverlap{}, nil, vr), vr)
 		return

@@ -170,8 +170,10 @@ func (h *Handler) TaskEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) TaskSave(w http.ResponseWriter, r *http.Request) {
-	dto := model.Task{ID: r.PathValue("id"), CaseID: r.PathValue("cid")}
+	dto := model.Task{}
 	decodeErr := Decode(h.Store, r, &dto, ValidateTask)
+	// the URL wins over IDs in the body, as the permission check only sees the URL
+	dto.ID, dto.CaseID = r.PathValue("id"), r.PathValue("cid")
 
 	users, err := assignableUsers(h.Store)
 	if err != nil {

@@ -126,8 +126,10 @@ func (h *Handler) NoteEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) NoteSave(w http.ResponseWriter, r *http.Request) {
-	dto := model.Note{ID: r.PathValue("id"), CaseID: r.PathValue("cid")}
+	dto := model.Note{}
 	err := Decode(h.Store, r, &dto, ValidateNote)
+	// the URL wins over IDs in the body, as the permission check only sees the URL
+	dto.ID, dto.CaseID = r.PathValue("id"), r.PathValue("cid")
 	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		Render(w, r, http.StatusUnprocessableEntity, views.NotesOne(h.Env(r), dto, vr), vr)
 		return

@@ -113,8 +113,10 @@ func (h *Handler) AssetEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) AssetSave(w http.ResponseWriter, r *http.Request) {
-	dto := model.Asset{ID: r.PathValue("id"), CaseID: r.PathValue("cid")}
+	dto := model.Asset{}
 	err := Decode(h.Store, r, &dto, ValidateAsset)
+	// the URL wins over IDs in the body, as the permission check only sees the URL
+	dto.ID, dto.CaseID = r.PathValue("id"), r.PathValue("cid")
 	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		Render(w, r, http.StatusUnprocessableEntity, views.AssetsOne(h.Env(r), dto, vr), vr)
 		return
