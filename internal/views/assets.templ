@@ -112,7 +112,7 @@ templ CasesACL(env Env, obj model.Case, users []model.User, perms []string) {
 			for _, user := range users {
 				<div class="fieldset">
 					<label class="label">
-						<input name="Users" value={ user.ID } type="checkbox" class="checkbox" checked?={ slices.Contains(perms, user.ID) }/>
+						<input name="Users" value={ user.ID } type="checkbox" class="checkbox" checked?={ slices.Contains(perms, user.ID) } disabled?={ user.ID == env.User.ID }/>
 						{ user.Name } ({ user.Login })
 					</label>
 				</div>

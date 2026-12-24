@@ -5,7 +5,6 @@ import (
 	"fmt"
 )
 
-// var UserRoles = []string{"Administrator", "User", "Read-Only"}
 var SystemUser = User{
 	ID:   "<system>",
 	Name: "System",

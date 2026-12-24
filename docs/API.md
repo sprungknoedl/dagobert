@@ -94,7 +94,7 @@ goes through the JSON routes described here.
 | `list_events`, `list_assets`, `list_indicators`, `list_malware`, `list_tasks`, `list_notes`, `list_evidences`, `list_comments` | records of a case |
 | `save_events`, `save_assets`, `save_indicators`, `save_malware`, `save_tasks`, `save_notes`, `save_evidences`, `save_comments` | create or update 1 to 100 records, one result per record |
 | `update_case` | update case fields |
-| `create_case` | create a case (administrators only) |
+| `create_case` | create a case (administrators and case managers only) |
 
 List tools take `search`, `limit` (default 50) and `offset`, and return the records with the total
 number of matches. Where the records have the field they also filter by `type`, `status`,

@@ -26,7 +26,7 @@ templ SettingsUsersMany(env Env, rows []model.User) {
 				</thead>
 				<tbody class="values">
 					if len(rows) == 0 {
-						@emptyTable(env, "No accounts on record.", "Add an account for each analyst who needs access. Assign Administrator for full access, User for standard write access, or Read-Only for view-only.")
+						@emptyTable(env, "No accounts on record.", "Add an account for each analyst who needs access. Assign Administrator for full access, Case Manager to also create cases and manage who works on them, User for standard write access, or Read-Only for view-only.")
 					} else {
 						for _, row := range rows {
 							{{ sortKey := fp.If(row.Builtin(), "1_", "0_") }}
@@ -106,6 +106,8 @@ func userRoleIcon(role string) string {
 	switch role {
 	case "Administrator":
 		return "ph-shield-star"
+	case "Case Manager":
+		return "ph-user-gear"
 	case "User":
 		return "ph-user"
 	case "Read-Only":

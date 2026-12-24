@@ -133,8 +133,8 @@ see [Evidence Processing](docs/Evidence%20Processing.md).
 Dagobert serves an [MCP](https://modelcontextprotocol.io/) endpoint at `/mcp`.
 Open the profile menu at the bottom of the sidebar, choose *MCP Keys* and create
 a key. The key acts with your permissions: an agent using it can read and, if
-you can, create and update records of your cases. Administrators' keys can also
-create cases. See the [API guide](docs/API.md#mcp) for the list of tools. Then
+you can, create and update records of your cases. Keys of Administrators and
+Case Managers can also create cases. See the [API guide](docs/API.md#mcp) for the list of tools. Then
 point an MCP client at the endpoint. For Claude Code:
 
 ```sh

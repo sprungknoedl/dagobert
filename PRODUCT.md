@@ -69,7 +69,7 @@ one file to back up — while still supporting several people working on it at o
 
 **Shipped**
 
-- Multi-case management with per-case RBAC (Administrator, User, Read-Only; Casbin).
+- Multi-case management with per-case RBAC (Administrator, Case Manager, User, Read-Only; Casbin).
 - Cross-case dashboard with a MITRE ATT&CK heatmap of observed techniques.
 - Timeline: unified chronology of attacker activity and investigative actions, with ATT&CK mapping.
 - Structured records for assets, indicators, evidence and malware, with CSV import/export.

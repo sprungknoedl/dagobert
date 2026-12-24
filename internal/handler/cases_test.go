@@ -198,6 +198,7 @@ func TestCaseSaveJSON(t *testing.T) {
 		"Custom":    map[string]string{"Ticket": "INC-1"},
 	})
 	r.SetPathValue("cid", "new")
+	r = r.WithContext(auth.WithUser(r.Context(), &user))
 	rec := httptest.NewRecorder()
 	h.CaseSave(rec, r)
 	if rec.Code != http.StatusCreated {

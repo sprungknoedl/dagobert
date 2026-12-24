@@ -19,8 +19,9 @@ server as templ fragments, using Unpoly: no single-page app, no JavaScript build
   (Scheduled → Running → Success/Failed) and runs external commands set by `MODULE_*` env vars.
   This package also has the automation-rules engine, which runs expr-lang conditions when a
   record is created or updated.
-- ACL: role-based access control via Casbin. Roles are Administrator, User, and Read-Only, set
-  per case under `/cases/{cid}/acl`.
+- ACL: role-based access control via Casbin. Roles are Administrator, Case Manager, User, and
+  Read-Only. Access is granted per case under `/settings/cases/{cid}/acl`, by administrators and by
+  Case Managers who can work on the case.
 - Frontend behavior (`internal/assets/dagobert.js`): each behavior is one `up.compiler()`, run by
   Unpoly after every page-fragment update (on first load, and when overlays/drawers render). The
   server closes overlays and shows toast messages using the `X-Up-Accept-Layer` header (see

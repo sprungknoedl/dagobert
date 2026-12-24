@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -391,10 +392,31 @@ func (h *Handler) CaseSave(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// only templates may be copied, any other case would leak its contents
+	template := r.FormValue("Template")
+	if new && template != "" {
+		src, err := h.Store.GetCase(template)
+		if errors.Is(err, model.ErrNotFound) || (err == nil && !src.IsTemplate) {
+			NotFound(w, r, model.ErrNotFound)
+			return
+		} else if err != nil {
+			Err(w, r, err)
+			return
+		}
+	}
+
 	dto.ID = fp.If(new, fp.Random(10), dto.ID)
 	if err := h.Store.SaveCase(dto); err != nil {
 		Err(w, r, err)
 		return
+	}
+
+	// administrators have access to every case without a grant
+	if user := GetUser(r); new && user.Role != "Administrator" {
+		if err := h.ACL.SaveCasePermissions(dto.ID, []string{user.ID}); err != nil {
+			Err(w, r, err)
+			return
+		}
 	}
 
 	// trigger registered automation rules
@@ -406,7 +428,7 @@ func (h *Handler) CaseSave(w http.ResponseWriter, r *http.Request) {
 
 	// instantiate from a template: copy its tasks and notes into the new case.
 	// Only honored when creating; ignored when editing an existing case.
-	if template := r.FormValue("Template"); new && template != "" {
+	if new && template != "" {
 		if _, err := h.Store.CloneCaseContents(template, dto); err != nil {
 			Err(w, r, err)
 			return
@@ -551,8 +573,19 @@ func (h *Handler) CaseDelete(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
+// canManageACL reports whether the user can write to the case. The route policy
+// of Case Managers covers the ACL of every case.
+func (h *Handler) canManageACL(r *http.Request, cid string) bool {
+	return h.ACL.Allowed(GetUser(r).ID, "/cases/"+cid+"/edit", http.MethodPost)
+}
+
 func (h *Handler) CaseEditACL(w http.ResponseWriter, r *http.Request) {
 	cid := r.PathValue("cid")
+	if !h.canManageACL(r, cid) {
+		Forbidden(w, r)
+		return
+	}
+
 	obj, err := h.Store.GetCase(cid)
 	if errors.Is(err, model.ErrNotFound) {
 		NotFound(w, r, err)
@@ -580,6 +613,11 @@ func (h *Handler) CaseEditACL(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) CaseSaveACL(w http.ResponseWriter, r *http.Request) {
 	cid := r.PathValue("cid")
+	if !h.canManageACL(r, cid) {
+		Forbidden(w, r)
+		return
+	}
+
 	obj, err := h.Store.GetCase(cid)
 	if errors.Is(err, model.ErrNotFound) {
 		NotFound(w, r, err)
@@ -600,6 +638,11 @@ func (h *Handler) CaseSaveACL(w http.ResponseWriter, r *http.Request) {
 			Warn(w, r, model.ErrUserProtected)
 			return
 		}
+	}
+
+	// saving replaces all grants, so keep users from locking themselves out
+	if user := GetUser(r); user.Role != "Administrator" && !slices.Contains(form.Users, user.ID) {
+		form.Users = append(form.Users, user.ID)
 	}
 
 	if err := h.ACL.SaveCasePermissions(obj.ID, form.Users); err != nil {

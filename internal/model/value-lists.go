@@ -39,6 +39,7 @@ var automationRuleTriggers = []ValueListItem{
 
 var userRoles = []ValueListItem{
 	{Name: "Administrator"},
+	{Name: "Case Manager"},
 	{Name: "User"},
 	{Name: "Read-Only"},
 }

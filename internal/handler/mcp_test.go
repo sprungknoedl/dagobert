@@ -632,6 +632,64 @@ func TestMCPKeySettings(t *testing.T) {
 	assert.Contains(t, page, "Uma User")
 }
 
+func TestCaseManager(t *testing.T) {
+	app := newTestApp(t)
+	manager := model.User{ID: "manager", Name: "Mia Manager", Login: "mia", Role: "Case Manager"}
+	require.NoError(t, app.db.SaveUser(manager))
+	require.NoError(t, app.acl.SaveUserRole(manager.ID, manager.Role))
+	require.NoError(t, app.db.SaveCase(model.Case{ID: "T", Name: "Template", Severity: "High", IsTemplate: true}))
+	require.NoError(t, app.db.SaveNote("T", model.Note{ID: "n1", CaseID: "T", Title: "Checklist"}))
+
+	do := func(uid, method, path string, values url.Values) int {
+		code, _ := app.do(t, method, path, "application/x-www-form-urlencoded", values.Encode(),
+			http.Header{"Cookie": {app.cookie(t, uid).String()}})
+		return code
+	}
+	create := func(template string) int {
+		return do("manager", http.MethodPost, "/cases/new", url.Values{"Name": {"Mine"}, "Severity": {"High"}, "Template": {template}})
+	}
+	grants := func() []string {
+		perms, err := app.db.GetUserPermissions("manager")
+		require.NoError(t, err)
+		return perms
+	}
+
+	// a case that is not a template can not be copied
+	assert.Equal(t, http.StatusOK, do("manager", http.MethodGet, "/cases/new", nil))
+	assert.Equal(t, http.StatusNotFound, create("B"))
+	assert.Equal(t, http.StatusNotFound, create("missing"))
+	assert.Empty(t, grants())
+
+	// the creator can work on the new case
+	require.Equal(t, http.StatusSeeOther, create("T"))
+	require.Len(t, grants(), 1)
+	cid := grants()[0]
+	notes, err := app.db.ListNotes(cid)
+	require.NoError(t, err)
+	assert.Len(t, notes, 1)
+	summary, acl := "/cases/"+cid+"/summary/", "/settings/cases/"+cid+"/acl"
+	assert.Equal(t, http.StatusOK, do("manager", http.MethodGet, summary, nil))
+	assert.Equal(t, http.StatusForbidden, do("lonely", http.MethodGet, summary, nil))
+
+	// and manage its access, but not drop their own
+	assert.Equal(t, http.StatusOK, do("manager", http.MethodGet, acl, nil))
+	assert.Equal(t, http.StatusSeeOther, do("manager", http.MethodPost, acl, url.Values{"Users": {"lonely"}}))
+	assert.Equal(t, http.StatusOK, do("lonely", http.MethodGet, summary, nil))
+	assert.Equal(t, http.StatusForbidden, do("lonely", http.MethodGet, acl, nil))
+	assert.Equal(t, http.StatusSeeOther, do("manager", http.MethodPost, acl, nil))
+	assert.Equal(t, http.StatusForbidden, do("lonely", http.MethodGet, summary, nil))
+	assert.Equal(t, http.StatusOK, do("manager", http.MethodGet, summary, nil))
+
+	// everything else stays closed
+	assert.Equal(t, http.StatusForbidden, do("manager", http.MethodPost, "/settings/cases/A/acl", url.Values{"Users": {"manager"}}))
+	for _, path := range []string{"/cases/A/summary/", "/settings/cases/A/acl", "/settings/", "/settings/users/", "/cases/import/csv"} {
+		assert.Equal(t, http.StatusForbidden, do("manager", http.MethodGet, path, nil), path)
+	}
+	assert.Equal(t, http.StatusForbidden, do("manager", http.MethodDelete, "/cases/"+cid+"?confirm=yes", nil))
+
+	assert.Contains(t, app.mcp(t, app.key(t, model.APIKeyTypeMCP, "manager")).tools(), "create_case")
+}
+
 func TestProfileMenu(t *testing.T) {
 	app := newTestApp(t)
 	for uid, want := range map[string][]string{
