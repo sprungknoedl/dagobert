@@ -1,6 +1,8 @@
 package views
 
 import (
+	"slices"
+
 	"github.com/sprungknoedl/dagobert/internal/model"
 	"github.com/sprungknoedl/dagobert/pkg/fp"
 	"github.com/sprungknoedl/dagobert/pkg/valid"
@@ -15,6 +17,7 @@ templ SettingsAPIKeysMany(env Env, keys []model.APIKey) {
 					<tr>
 						<th data-sort="value-0" class="sort">Type</th>
 						<th data-sort="value-1" class="sort">Name</th>
+						<th data-sort="value-3" class="sort">User</th>
 						<th data-sort="value-2" class="sort">Key</th>
 						<th style="width: 7rem"></th>
 					</tr>
@@ -31,6 +34,7 @@ templ SettingsAPIKeysMany(env Env, keys []model.APIKey) {
 									}
 								</td>
 								<td class="value-1" data-search={ row.Name }>{ row.Name } </td>
+								<td class="value-3" data-search={ row.User.Name }>{ row.User.Name } </td>
 								<td class="value-2 font-mono text-xs" data-search={ row.Hint }>{ row.Hint } </td>
 								<td class="text-right">
 									<div class="join">
@@ -46,7 +50,7 @@ templ SettingsAPIKeysMany(env Env, keys []model.APIKey) {
 	}
 }
 
-templ SettingsAPIKeysReveal(env Env, plaintext string) {
+templ SettingsAPIKeysReveal(env Env, plaintext string, back string) {
 	@layout() {
 		<main class="flex flex-col gap-4">
 			<h1 class="text-2xl font-semibold">API key created</h1>
@@ -61,12 +65,17 @@ templ SettingsAPIKeysReveal(env Env, plaintext string) {
 					Copy
 				</button>
 			</div>
-			<a class="btn" href="/settings/api-keys/">Back to keys</a>
+			if back == "/auth/apikeys/" {
+				// stays inside the drawer the key was created in
+				<a class="btn" href={ back } up-target="main">Back to keys</a>
+			} else {
+				<a class="btn" href={ back }>Back to keys</a>
+			}
 		</main>
 	}
 }
 
-templ SettingsAPIKeysOne(env Env, obj model.APIKey, vr valid.ValidationError) {
+templ SettingsAPIKeysOne(env Env, obj model.APIKey, users []model.User, vr valid.ValidationError) {
 	{{ uri := "/settings/api-keys/" + obj.Key }}
 	{{ title := fp.If(obj.Key == "new", "Add API key", "Edit API key") }}
 	// No serial: an API key's primary key is the SHA-256 hash of the credential,
@@ -76,6 +85,81 @@ templ SettingsAPIKeysOne(env Env, obj model.APIKey, vr valid.ValidationError) {
 		@hiddenField("Key", obj.Key)
 		@selectField("Type", obj.Type, env.ValueLists.APIKeyTypes, required(), withLabel("Type"), withError(vr["Type"]))
 		@stringField("Name", obj.Name, required(), withLabel("Name"), withError(vr["Name"]))
+		if obj.Key == "new" {
+			<div class="fieldset">
+				<label class="label">
+					User
+					@validationError(vr["UserID"])
+				</label>
+				<select name="UserID" class="select w-full">
+					<option value="">None</option>
+					for _, u := range users {
+						<option value={ u.ID } selected?={ obj.UserID != nil && *obj.UserID == u.ID }>{ u.String() }</option>
+					}
+				</select>
+				<p class="label">An MCP key acts with this user's permissions. Other key types ignore it.</p>
+			</div>
+		} else if i := slices.IndexFunc(users, func(u model.User) bool { return obj.UserID != nil && u.ID == *obj.UserID }); i >= 0 {
+			<div class="fieldset">
+				<label class="label">User</label>
+				<input disabled type="text" class="input w-full" value={ users[i].String() }/>
+			</div>
+		}
 		@requiredFootnote()
+	}
+}
+
+// OwnKeysDialog is the drawer in which users manage their own MCP keys. The
+// form at the bottom creates a key, or renames edit.
+templ OwnKeysDialog(env Env, keys []model.APIKey, edit model.APIKey, vr valid.ValidationError) {
+	{{ uri := "/auth/apikeys/" }}
+	@layout() {
+		<main>
+			<h1 class="text-2xl font-semibold mb-1">MCP Keys</h1>
+			<p class="text-sm text-muted mb-4">A key lets an AI agent work on your cases with your permissions.</p>
+			if len(keys) == 0 {
+				<p class="text-muted mb-4">No keys yet.</p>
+			} else {
+				<table class="table mb-4">
+					<thead>
+						<tr>
+							<th>Name</th>
+							<th>Key</th>
+							<th></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range keys {
+							<tr class={ templ.KV("bg-flagged", row.Key == edit.Key) }>
+								<td>{ row.Name }</td>
+								<td class="font-mono text-xs break-all">{ row.Hint }</td>
+								<td class="text-right">
+									<div class="join">
+										<a class="join-item btn btn-xs btn-ghost" href={ uri + "?edit=" + row.Key } up-target="main" title="Rename">
+											<i class="ph ph-5 ph-pencil-simple"></i>
+										</a>
+										<a class="join-item btn btn-xs btn-ghost" href={ uri + row.Key } up-method="DELETE" up-layer="new modal" title="Delete">
+											<i class="ph ph-5 ph-trash"></i>
+										</a>
+									</div>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+			<form method="post" action={ uri + edit.Key } up-submit up-target="main">
+				@stringField("Name", edit.Name, required(), withLabel(fp.If(edit.Key == "new", "Name of the new key", "Rename key")), withError(vr["Name"]))
+				<div class="modal-action">
+					if edit.Key != "new" {
+						<button type="submit" class="btn btn-primary">Save</button>
+						<a class="btn" href={ uri } up-target="main">Cancel</a>
+					} else {
+						<button type="submit" class="btn btn-neutral">Create key</button>
+						<a class="btn" up-dismiss>Close</a>
+					}
+				</div>
+			</form>
+		</main>
 	}
 }

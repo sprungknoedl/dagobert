@@ -70,7 +70,7 @@ func (store *Store) ListCasesWithAssignees() ([]Case, error) {
 	tx := store.DB.
 		Preload("Assignees").
 		Where("is_template = ?", false).
-		Order("name asc").
+		Order("name asc, id asc").
 		Find(&list)
 	return list, tx.Error
 }

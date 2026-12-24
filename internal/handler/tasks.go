@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -171,6 +172,9 @@ func (h *Handler) TaskEdit(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) TaskSave(w http.ResponseWriter, r *http.Request) {
 	dto := model.Task{}
+	if !LoadForPatch(w, r, &dto, h.Store.GetTask) {
+		return
+	}
 	decodeErr := Decode(h.Store, r, &dto, ValidateTask)
 	// the URL wins over IDs in the body, as the permission check only sees the URL
 	dto.ID, dto.CaseID = r.PathValue("id"), r.PathValue("cid")
@@ -191,6 +195,11 @@ func (h *Handler) TaskSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dto.OwnerID = ownerID
+	// the response must not carry the previously stored owner
+	dto.Owner = model.User{}
+	if i := slices.IndexFunc(users, func(u model.User) bool { return ownerID != nil && u.ID == *ownerID }); i >= 0 {
+		dto.Owner = users[i]
+	}
 
 	dto.Custom = CollectCustom(r, dto.Custom)
 

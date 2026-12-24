@@ -18,12 +18,6 @@ var DonaldUser = User{
 	Role: "Donald",
 }
 
-var McpUser = User{
-	ID:   "<mcp>",
-	Name: "MCP",
-	Role: "MCP",
-}
-
 var ErrUserProtected = errors.New("modification to user prohibited")
 
 type User struct {
@@ -39,7 +33,7 @@ type User struct {
 func (u *User) String() string { return fmt.Sprintf("%s (%s)", u.Name, u.Login) }
 
 func (u *User) Builtin() bool {
-	return u.ID == SystemUser.ID || u.ID == DonaldUser.ID || u.ID == McpUser.ID
+	return u.ID == SystemUser.ID || u.ID == DonaldUser.ID
 }
 
 func (store *Store) ListUsers() ([]User, error) {

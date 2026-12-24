@@ -381,6 +381,11 @@ up.compiler('table:has([data-href])', (table) => {
     });
 });
 
+// Closes the surrounding dropdown when an entry opens a drawer. Profile menu.
+up.compiler('[data-close-dropdown]', (link) => {
+    link.addEventListener('click', () => { link.closest('details').open = false; });
+});
+
 // Closes a details.dropdown (the toolbar's Import/Export menus, row actions)
 // on a click anywhere outside it. A native <details> only closes again on its
 // own <summary>, so without this it stays open over the page indefinitely.

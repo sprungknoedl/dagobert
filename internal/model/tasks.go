@@ -21,7 +21,7 @@ func (store *Store) ListTasks(cid string) ([]Task, error) {
 	tx := store.DB.
 		Preload("Owner").
 		Where("case_id = ?", cid).
-		Order("date_due asc").
+		Order("date_due asc, id asc").
 		Find(&list)
 	return list, tx.Error
 }

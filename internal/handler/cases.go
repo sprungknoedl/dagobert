@@ -47,6 +47,19 @@ func (h *Handler) CaseList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// the page hides inaccessible cases itself, JSON clients get the filtered list
+	if wantsJSON(r) {
+		allowed, err := h.ACL.UserEnforcer(GetUser(r).ID)
+		if err != nil {
+			Err(w, r, err)
+			return
+		}
+		list = fp.Filter(list, func(c model.Case) bool {
+			ok, err := allowed("GET", "/cases/"+c.ID+"/summary/")
+			return err == nil && ok
+		})
+	}
+
 	Render(w, r, http.StatusOK, views.CasesMany(h.Env(r), list), list)
 }
 
@@ -270,6 +283,18 @@ type caseRequest struct {
 func (h *Handler) CaseSave(w http.ResponseWriter, r *http.Request) {
 	cid := cmp.Or(r.PathValue("cid"), "new")
 	req := caseRequest{Case: model.Case{ID: cid}}
+	patch := cid != "new" && isJSONBody(r)
+	if patch {
+		var err error
+		req.Case, err = h.Store.GetCaseWithAssignees(cid)
+		if errors.Is(err, model.ErrNotFound) {
+			NotFound(w, r, err)
+			return
+		} else if err != nil {
+			Err(w, r, err)
+			return
+		}
+	}
 	decodeErr := Decode(h.Store, r, &req, func(req *caseRequest, vl model.ValueLists) valid.ValidationError {
 		return ValidateCase(&req.Case, vl)
 	})
@@ -281,7 +306,11 @@ func (h *Handler) CaseSave(w http.ResponseWriter, r *http.Request) {
 		Err(w, r, err)
 		return
 	}
-	assignees, assigneesErr := resolveAssignees(users, req.Assignees)
+	// a partial update without assignees keeps the stored ones
+	assignees, assigneesErr := dto.Assignees, error(nil)
+	if !patch || req.Assignees != nil {
+		assignees, assigneesErr = resolveAssignees(users, req.Assignees)
+	}
 
 	if err := JoinV(decodeErr, assigneesErr); err != nil {
 		if vr, ok := errors.AsType[valid.ValidationError](err); ok {

@@ -8,6 +8,15 @@ info:
     `Accept: application/json` to get JSON instead (API keys default to JSON
     automatically). See docs/api.md for a getting-started guide.
 
+    Saving an existing record with a JSON body is a partial update: fields
+    missing from the body keep their stored value, `""` clears a text or date
+    field and `[]` a list, and the required fields listed in the schemas apply
+    to the merged record. In `Custom`, `""` removes that attribute. An unknown
+    ID returns `404` and creates nothing.
+
+    API keys of type `MCP` only work on the `/mcp` endpoint, which is not part
+    of this API.
+
 servers:
   - url: /
 
@@ -280,7 +289,7 @@ components:
     Forbidden:
       description: The authenticated principal is not permitted to perform this operation.
     NotFound:
-      description: Parent object does not exist.
+      description: The record or its parent object does not exist.
     ValidationFailed:
       description: One or more fields failed validation.
       content: { application/json: { schema: { $ref: '#/components/schemas/ValidationError' } } }
@@ -291,6 +300,7 @@ paths:
   /cases/:
     get:
       summary: List cases
+      description: Returns only the cases the principal has access to.
       operationId: listCases
       responses:
         '200':
@@ -348,6 +358,7 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Case' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
   /cases/{cid}:
@@ -396,6 +407,7 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Event' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
     delete:
       summary: Delete an event
@@ -442,6 +454,7 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Asset' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
     delete:
       summary: Delete an asset
@@ -493,6 +506,7 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Malware' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
     delete:
       summary: Delete a malware entry
@@ -539,6 +553,7 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Indicator' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
     delete:
       summary: Delete an indicator
@@ -590,6 +605,7 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Evidence' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
     delete:
       summary: Delete an evidence entry
@@ -665,6 +681,7 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
     delete:
       summary: Delete a task
@@ -711,6 +728,7 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Note' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
     delete:
       summary: Delete a note

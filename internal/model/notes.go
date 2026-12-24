@@ -13,7 +13,7 @@ func (store *Store) ListNotes(cid string) ([]Note, error) {
 	list := []Note{}
 	tx := store.DB.
 		Where("case_id = ?", cid).
-		Order("category asc").
+		Order("category asc, id asc").
 		Find(&list)
 	return list, tx.Error
 }

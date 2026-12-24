@@ -369,7 +369,7 @@ func JoinV(errs ...error) error {
 }
 
 func Decode[T any](db *model.Store, r *http.Request, dst T, validator func(T, model.ValueLists) valid.ValidationError) error {
-	if strings.Contains(r.Header.Get("Content-Type"), "application/json") {
+	if isJSONBody(r) {
 		if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
 			return err
 		}
@@ -488,9 +488,10 @@ func (h *Handler) Env(r *http.Request) views.Env {
 // inputs after Decode has run. The Custom model field is tagged form:"-", so a
 // broken custom section can never fail the core decode/save. Empty values are
 // dropped (empty = delete the key); serialization is handled by Custom.Value.
-// A JSON body carries Custom itself, so decoded is returned unchanged.
+// A JSON body carries Custom itself, so decoded only loses its empty values.
 func CollectCustom(r *http.Request, decoded model.Custom) model.Custom {
-	if strings.Contains(r.Header.Get("Content-Type"), "application/json") {
+	if isJSONBody(r) {
+		maps.DeleteFunc(decoded, func(_, val string) bool { return val == "" })
 		return decoded
 	}
 	custom := model.Custom{}
@@ -502,6 +503,39 @@ func CollectCustom(r *http.Request, decoded model.Custom) model.Custom {
 		custom[label] = vals[0]
 	}
 	return custom
+}
+
+func isJSONBody(r *http.Request) bool {
+	return strings.Contains(r.Header.Get("Content-Type"), "application/json")
+}
+
+// isPatch reports whether r saves an existing record from a JSON body. Such a
+// save is a partial update, fields missing from the body keep their value. Form
+// saves replace the record, as an unchecked checkbox is sent as a missing field.
+func isPatch(r *http.Request) bool {
+	id := r.PathValue("id")
+	return isJSONBody(r) && id != "" && id != "new"
+}
+
+// LoadForPatch prefills dst with the stored record for a partial update, so that
+// decoding the body merges over it. It answers the request and returns false if
+// there is no such record.
+func LoadForPatch[T any](w http.ResponseWriter, r *http.Request, dst *T, getfn func(cid string, id string) (T, error)) bool {
+	if !isPatch(r) {
+		return true
+	}
+
+	obj, err := getfn(r.PathValue("cid"), r.PathValue("id"))
+	if errors.Is(err, model.ErrNotFound) {
+		NotFound(w, r, err)
+		return false
+	} else if err != nil {
+		Err(w, r, err)
+		return false
+	}
+
+	*dst = obj
+	return true
 }
 
 func GetUser(r *http.Request) model.User {

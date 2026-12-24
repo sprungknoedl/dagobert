@@ -33,10 +33,10 @@ Authorization: Bearer dgb_AbCd...1234
 Keys created this way authenticate as the built-in `API` principal, which has full
 Administrator access. Two other key types exist for narrower automation (created from
 Settings → API keys, not the CLI): `Donald`, which may only create evidence
-(`POST /cases/*/evidences/new`), and `MCP`, which is read-only and scoped to the MCP
-endpoint. Pick whichever matches how much the integration should be able to do.
+(`POST /cases/*/evidences/new`), and `MCP`, which is bound to one user and only works on the
+[MCP endpoint](#mcp). Pick whichever matches how much the integration should be able to do.
 
-An invalid or malformed key is rejected with `401`; a valid key without permission for the
+An invalid or malformed key is rejected with `401`, as is `/mcp` without a key; a valid key without permission for the
 route gets `403`.
 
 ## Content negotiation
@@ -48,9 +48,11 @@ using a key. An explicit `Accept: text/html` still gets you the normal browser U
 
 ## Responses
 
-- `GET .../` → `200` + a JSON array of records.
+- `GET .../` → `200` + a JSON array of records. `GET /cases/` returns only the cases you have
+  access to.
 - `GET .../{id}` → `200` + the record.
-- `POST .../{id}` (`{id}` = `new` to create) → `201` + the saved record.
+- `POST .../{id}` (`{id}` = `new` to create) → `201` + the saved record. An unknown ID returns
+  `404` and creates nothing.
 - `DELETE .../{id}` → `204`, no body. The confirmation step that browsers see is skipped —
   an explicit `DELETE` from a JSON client is the confirmation. The same applies to closing a
   case (`POST /cases/{id}/edit` with `Closed: true`): the browser's outstanding-items soft-confirm
@@ -61,6 +63,44 @@ using a key. An explicit `Accept: text/html` still gets you the normal browser U
 
 Field names are PascalCase, matching the Go structs exactly (no `json` tags on models) —
 see the component schemas in `openapi.yaml` for the full field list per entity.
+
+## Partial updates
+
+Saving an existing record or case (`POST /cases/{cid}/edit`) with a JSON body changes only the
+fields in the body. Everything else keeps its stored value, including links, assignees and custom
+attributes, and validation runs on the merged record. Clearing a value is explicit: `""` clears a
+text or date field, `[]` clears a list, and `""` in `Custom` removes that one attribute. A malware
+entry's asset is unlinked with `{"Asset": {"ID": ""}}`.
+
+```sh
+curl -s https://dagobert.example.com/cases/<case-id>/edit \
+  -H "X-API-Key: dgb_AbCd...1234" \
+  -H "Content-Type: application/json" \
+  -d '{"Summary":"Contained."}'
+```
+
+## MCP
+
+`/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io/) endpoint for AI agents. It
+accepts only keys of type `MCP`; every signed-in user creates their own under *MCP Keys* in the
+profile menu, and administrators can create them for any user in Settings. A key has exactly the
+permissions of its user, and only the tools those permissions cover are offered. Every tool call
+goes through the JSON routes described here.
+
+| Tool | Purpose |
+| --- | --- |
+| `list_cases`, `get_case` | cases you can access; one case with record counts |
+| `get_value_lists` | allowed field values and custom attribute definitions |
+| `list_events`, `list_assets`, `list_indicators`, `list_malware`, `list_tasks`, `list_notes`, `list_evidences`, `list_comments` | records of a case |
+| `save_events`, `save_assets`, `save_indicators`, `save_malware`, `save_tasks`, `save_notes`, `save_evidences`, `save_comments` | create or update 1 to 100 records, one result per record |
+| `update_case` | update case fields |
+| `create_case` | create a case (administrators only) |
+
+List tools take `search`, `limit` (default 50) and `offset`, and return the records with the total
+number of matches. Where the records have the field they also filter by `type`, `status`,
+`flagged` and `done`; events also by the time range `from` / `to`. Agents cannot delete records,
+close or reopen cases, transfer files or run modules. Automation rules run on agent changes as
+they do on yours.
 
 ## Examples
 

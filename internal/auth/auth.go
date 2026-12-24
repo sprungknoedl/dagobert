@@ -32,6 +32,7 @@ type ctxKey int
 
 const (
 	ctxKeyUser ctxKey = iota
+	ctxKeyMCP
 )
 
 type Auth struct {
@@ -85,6 +86,17 @@ func (a *Auth) LoadUser(next http.Handler) http.Handler {
 	})
 }
 
+// WithUser returns a context in which CurrentUser reports user.
+func WithUser(ctx context.Context, user *model.User) context.Context {
+	return context.WithValue(ctx, ctxKeyUser, user)
+}
+
+// IsMCPKey reports whether r was authenticated with an MCP key.
+func IsMCPKey(r *http.Request) bool {
+	mcp, _ := r.Context().Value(ctxKeyMCP).(bool)
+	return mcp
+}
+
 func CurrentUser(r *http.Request) (*model.User, error) {
 	user, ok := r.Context().Value(ctxKeyUser).(*model.User)
 	if !ok {
@@ -98,6 +110,12 @@ func CurrentUser(r *http.Request) (*model.User, error) {
 func (a *Auth) Require(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, err := CurrentUser(r); err != nil {
+			// MCP clients cannot follow a redirect to the login page
+			if r.URL.Path == "/mcp" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+
 			// Only remember the destination for genuine page navigations.
 			// Background subresource fetches (e.g. /favicon.ico) also hit this
 			// middleware while unauthenticated and would otherwise clobber the

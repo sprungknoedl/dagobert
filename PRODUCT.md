@@ -62,8 +62,8 @@ one file to back up — while still supporting several people working on it at o
   jobs that run external tools.
 - Reports are built from the customer's own corporate templates (`.docx`, `.ods`, `.odt`), so the
   finished document looks like it came from the consultancy, not from Dagobert.
-- Case data can also be read by other programs: a read-only MCP endpoint at `/mcp`, using an API
-  key created in the UI.
+- AI agents can work on cases through the MCP endpoint at `/mcp`, using a key each user creates
+  for themselves.
 
 ## Capabilities and Constraints
 
@@ -79,7 +79,8 @@ one file to back up — while still supporting several people working on it at o
 - Evidence processing as background jobs: Hayabusa, Zircolite, Chainsaw, Plaso.
 - Timesketch integration (push timelines out, import events back).
 - Automation hooks on record create/update, conditions written as expr expressions.
-- Read-only MCP server exposing cases, timeline, assets, indicators, malware, notes, tasks.
+- MCP server through which agents read, create and update cases and their records with the
+  permissions of the key's user.
 - Auth: local users or any OIDC provider (tested against Azure AD), optional auto-provisioning.
 - Customisable value lists and custom attributes — enum vocabularies are user-editable data.
 

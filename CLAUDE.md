@@ -25,8 +25,10 @@ server as templ fragments, using Unpoly: no single-page app, no JavaScript build
   Unpoly after every page-fragment update (on first load, and when overlays/drawers render). The
   server closes overlays and shows toast messages using the `X-Up-Accept-Layer` header (see
   `RedirectAfterSave` in `internal/handler/handler.go`). A 422 response shows form errors inline.
-- `/mcp` (`internal/handler/mcp.go`): a read-only MCP endpoint that exposes case data as tools. It
-  runs separately from the main ACL-gated `Handler`.
+- `/mcp` (`internal/handler/mcp.go`): an MCP endpoint whose tools call the JSON routes in-process
+  as the key's user, so permissions and validation are those of the web app. A new writable field
+  needs adding to the tool schema there.
+- JSON saves of existing records are partial updates (`LoadForPatch`); form saves replace.
 
 ## Conventions
 - YAGNI and KISS: build what the request needs.

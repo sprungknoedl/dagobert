@@ -55,9 +55,8 @@ can work on a case concurrently.
   analysis.
 - **Hooks** — trigger automations when records are created or updated,
   with conditions written as [expr](https://expr-lang.org/) expressions.
-- **MCP server** — expose case data (cases, timeline, assets, indicators,
-  malware, evidences, notes, tasks) read-only to MCP clients over an
-  authenticated HTTP endpoint.
+- **MCP server** — let AI agents read, create and update case data over an
+  authenticated HTTP endpoint, with exactly the permissions of the user.
 - **Authentication** — local users or any OIDC provider (tested with
   Azure AD), with optional auto-provisioning.
 
@@ -131,9 +130,12 @@ see [Evidence Processing](docs/Evidence%20Processing.md).
 
 ### MCP access
 
-Dagobert serves a read-only [MCP](https://modelcontextprotocol.io/) endpoint at
-`/mcp`. Create an API key of type *MCP* in the UI, then point an MCP client at
-it. For Claude Code:
+Dagobert serves an [MCP](https://modelcontextprotocol.io/) endpoint at `/mcp`.
+Open the profile menu at the bottom of the sidebar, choose *MCP Keys* and create
+a key. The key acts with your permissions: an agent using it can read and, if
+you can, create and update records of your cases. Administrators' keys can also
+create cases. See the [API guide](docs/API.md#mcp) for the list of tools. Then
+point an MCP client at the endpoint. For Claude Code:
 
 ```sh
 claude mcp add --transport http dagobert https://<dagobert>/mcp --header "X-API-Key: <API KEY>"

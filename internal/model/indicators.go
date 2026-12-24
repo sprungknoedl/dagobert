@@ -57,7 +57,7 @@ func (store *Store) ListIndicators(cid string) ([]Indicator, error) {
 	tx := store.DB.
 		Select("*, (?) as first_seen, (?) as last_seen, (?) as events, (?) as other_cases", fsq, lsq, evq, ocq).
 		Where("case_id = ?", cid).
-		Order("type asc, value asc").
+		Order("type asc, value asc, id asc").
 		Find(&list)
 	return list, tx.Error
 }

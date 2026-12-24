@@ -73,6 +73,9 @@ func (h *Handler) CommentSave(w http.ResponseWriter, r *http.Request) {
 
 	id := r.PathValue("id")
 	dto := model.Comment{}
+	if !LoadForPatch(w, r, &dto, h.Store.GetComment) {
+		return
+	}
 	err := Decode(h.Store, r, &dto, ValidateComment)
 	if vr, ok := errors.AsType[valid.ValidationError](err); ok {
 		list, lerr := h.Store.ListComments(cid, kind, oid)

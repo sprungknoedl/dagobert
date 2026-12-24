@@ -215,6 +215,8 @@ func (h *Handler) EvidenceSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		dto = old
+		// decoding merges into the map, which must not change old
+		dto.Custom = maps.Clone(old.Custom)
 	}
 
 	err = Decode(h.Store, r, &dto, ValidateEvidence)

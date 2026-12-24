@@ -188,6 +188,12 @@ func (t *Time) UnmarshalJSON(text []byte) (err error) {
 		return err
 	}
 
+	// "" clears the value
+	if str == "" {
+		*t = Time(time.Time{})
+		return nil
+	}
+
 	t2, err := time.Parse(time.RFC3339Nano, str)
 	*t = Time(t2)
 	return err
@@ -253,6 +259,12 @@ func (d *Date) UnmarshalJSON(text []byte) (err error) {
 		return err
 	}
 
+	// "" clears the value
+	if str == "" {
+		*d = Date(time.Time{})
+		return nil
+	}
+
 	t, err := time.Parse("2006-01-02", str)
 	*d = Date(t)
 	return err
@@ -265,7 +277,11 @@ func (o *Strings) Scan(src any) error {
 	if !ok {
 		return errors.New("src value cannot cast to string")
 	}
-	*o = strings.Split(str, ",")
+	// splitting "" would yield one empty element instead of an empty list
+	*o = Strings{}
+	if str != "" {
+		*o = strings.Split(str, ",")
+	}
 	return nil
 }
 

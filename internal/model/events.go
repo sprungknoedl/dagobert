@@ -68,7 +68,7 @@ func (store *Store) ListEventTechniques(cid string) ([]Event, error) {
 // limit.
 func (store *Store) ListEvents(cid string) ([]Event, error) {
 	list := []Event{}
-	if err := store.DB.Where("case_id = ?", cid).Order("time asc").Find(&list).Error; err != nil {
+	if err := store.DB.Where("case_id = ?", cid).Order("time asc, id asc").Find(&list).Error; err != nil {
 		return nil, err
 	}
 

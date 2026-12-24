@@ -53,6 +53,27 @@ func ApiKeyMiddleware(db *model.Store) func(http.Handler) http.Handler {
 				return
 			}
 
+			mcp := k.Type == model.APIKeyTypeMCP
+			if mcp {
+				// MCP keys act as the user they belong to, and nowhere but on /mcp
+				if r.URL.Path != "/mcp" {
+					slog.Warn("mcp key used outside of /mcp", "url", r.URL)
+					w.WriteHeader(http.StatusForbidden)
+					return
+				}
+				if k.UserID == nil {
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				user, err := db.GetUser(*k.UserID)
+				if err != nil {
+					slog.Warn("failed to get user of api key", "err", err)
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				principal = &user
+			}
+
 			// api key requests must not ride along browser credentials,
 			// strip them before any session state is loaded
 			r.Header.Del("Authorization")
@@ -66,7 +87,7 @@ func ApiKeyMiddleware(db *model.Store) func(http.Handler) http.Handler {
 			}
 
 			// embed the bound principal into the request context
-			ctx := context.WithValue(r.Context(), ctxKeyUser, principal)
+			ctx := context.WithValue(WithUser(r.Context(), principal), ctxKeyMCP, mcp)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

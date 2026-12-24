@@ -3,6 +3,7 @@ package handler
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -10,7 +11,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sprungknoedl/dagobert/internal/auth"
 	"github.com/sprungknoedl/dagobert/internal/model"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // flashToast returns the decoded value of the flash_toast cookie set on rec
@@ -285,4 +289,115 @@ func TestCanModifyComment(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPartialUpdate checks that a JSON save of an existing record, or case,
+// only changes the fields in the body.
+func TestPartialUpdate(t *testing.T) {
+	t.Chdir(t.TempDir()) // evidence lives in the relative data directory
+	app := newTestApp(t)
+	db := app.db
+	key := http.Header{auth.HeaderApiKey: {app.key(t, "API", "")}}
+	owner := "user"
+	custom := func() model.Custom { return model.Custom{"Ticket": "INC-1", "Team": "blue"} }
+	due := model.Time(mustTime(t, "2026-03-01T00:00:00Z"))
+
+	require.NoError(t, db.SaveCase(model.Case{ID: "A", Name: "Case A", Severity: "High", Summary: "sum",
+		OpenedAt: model.Date(mustTime(t, "2026-01-01T00:00:00Z")), Custom: custom(),
+		Assignees: []model.User{{ID: owner, Name: "Uma User", Login: "uma", Role: "User"}}}))
+	require.NoError(t, db.SaveAsset("A", model.Asset{ID: "as1", Name: "WKS", Type: "Other", Status: "Accessed", Notes: "n", Custom: custom()}))
+	require.NoError(t, db.SaveIndicator("A", model.Indicator{ID: "in1", Value: "v", Type: "IP", Status: "Confirmed", TLP: "TLP:RED", Notes: "n", Flagged: true, Custom: custom()}, true))
+	require.NoError(t, db.SaveEvent("A", model.Event{ID: "ev1", Type: "Other", Event: "e", Raw: "raw", Flagged: true, Time: due,
+		Techniques: model.Strings{"T1059"}, Assets: []model.Asset{{ID: "as1"}}, Indicators: []model.Indicator{{ID: "in1"}}, Custom: custom()}, true))
+	require.NoError(t, db.SaveMalware("A", model.Malware{ID: "ma1", Path: "p", Hash: "abc", Status: "Suspicious", Notes: "n", Asset: model.Asset{ID: "as1"}, Custom: custom()}))
+	require.NoError(t, db.SaveTask("A", model.Task{ID: "ta1", Task: "t", Type: "Other", Done: true, DateDue: due, OwnerID: &owner, Custom: custom()}))
+	require.NoError(t, db.SaveNote("A", model.Note{ID: "no1", Title: "t", Category: "c", Description: "d", Custom: custom()}))
+	require.NoError(t, db.SaveEvidence("A", model.Evidence{ID: "vi1", Name: "disk.raw", Type: "Other", Fileless: true, Notes: "n", StartsAt: due, Custom: custom()}))
+	require.NoError(t, db.SaveComment("A", model.Comment{ID: "co1", Kind: "tasks", ObjectID: "ta1", Author: "uma", Message: "m", Time: due}))
+
+	for _, tc := range []struct {
+		path     string
+		field    string         // the single field updated
+		cleared  map[string]any // optional values cleared with "" and []
+		required string
+	}{
+		{"/cases/A/edit", "Summary", map[string]any{"Classification": "", "OpenedAt": "", "Assignees": []string{}}, "Name"},
+		{"/cases/A/assets/as1", "Addr", map[string]any{"Notes": ""}, "Name"},
+		{"/cases/A/indicators/in1", "Source", map[string]any{"Notes": ""}, "Value"},
+		{"/cases/A/events/ev1", "Source", map[string]any{"Raw": "", "Techniques": []string{}, "Assets": []string{}, "Indicators": []string{}}, "Event"},
+		{"/cases/A/malware/ma1", "Notes", map[string]any{"Asset": map[string]any{"ID": ""}}, "Path"},
+		{"/cases/A/tasks/ta1", "Task", map[string]any{"DateDue": "", "OwnerID": ""}, "Task"},
+		{"/cases/A/notes/no1", "Title", map[string]any{"Description": ""}, "Title"},
+		{"/cases/A/evidences/vi1", "Source", map[string]any{"Notes": "", "StartsAt": ""}, "Name"},
+		{"/cases/A/comments/tasks/ta1/co1", "Message", nil, "Message"},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			post := func(body map[string]any) (int, map[string]any) {
+				b, err := json.Marshal(body)
+				require.NoError(t, err)
+				code, out := app.do(t, http.MethodPost, tc.path, "application/json", string(b), key)
+				record := map[string]any{}
+				require.NoError(t, json.Unmarshal([]byte(out), &record), out)
+				return code, record
+			}
+
+			// an empty body returns the record as stored
+			code, before := post(map[string]any{})
+			require.Equal(t, http.StatusCreated, code, before)
+
+			code, after := post(map[string]any{tc.field: "updated"})
+			require.Equal(t, http.StatusCreated, code, after)
+			before[tc.field] = "updated"
+			assert.Equal(t, before, after)
+			_, stored := post(map[string]any{})
+			assert.Equal(t, after, stored)
+
+			code, _ = post(map[string]any{tc.required: ""})
+			assert.Equal(t, http.StatusUnprocessableEntity, code)
+
+			if tc.cleared == nil {
+				return
+			}
+			body := maps.Clone(tc.cleared)
+			body["Custom"] = map[string]string{"Ticket": ""}
+			code, _ = post(body)
+			require.Equal(t, http.StatusCreated, code)
+			_, stored = post(map[string]any{})
+			assert.Equal(t, map[string]any{"Team": "blue"}, stored["Custom"])
+			for field := range tc.cleared {
+				switch v := stored[field].(type) {
+				case nil:
+				case []any:
+					assert.Empty(t, v, field)
+				case map[string]any:
+					assert.Empty(t, v["ID"], field)
+				case string:
+					assert.True(t, v == "" || strings.HasPrefix(v, "0001-01-01"), "%s = %q", field, v)
+				default:
+					t.Errorf("%s = %v", field, v)
+				}
+			}
+		})
+	}
+
+	// unknown IDs
+	before := app.snapshot(t, "A")
+	for _, path := range []string{"/cases/nope/edit", "/cases/A/assets/nope", "/cases/A/indicators/nope",
+		"/cases/A/events/nope", "/cases/A/malware/nope", "/cases/A/tasks/nope", "/cases/A/notes/nope",
+		"/cases/A/evidences/nope", "/cases/A/comments/tasks/ta1/nope"} {
+		code, _ := app.do(t, http.MethodPost, path, "application/json",
+			`{"Name":"x","Title":"x","Category":"x","Message":"x"}`, key)
+		assert.Equal(t, http.StatusNotFound, code, path)
+	}
+	assert.Equal(t, before, app.snapshot(t, "A"))
+	cases, err := db.ListCases()
+	require.NoError(t, err)
+	assert.Len(t, cases, 2)
+
+	// a form save still replaces the record, so unchecking a box works
+	code, _ := app.do(t, http.MethodPost, "/cases/A/tasks/ta1", "application/x-www-form-urlencoded", "Task=t&Type=Other", key)
+	require.Less(t, code, 400)
+	task, err := db.GetTask("A", "ta1")
+	require.NoError(t, err)
+	assert.False(t, task.Done)
 }

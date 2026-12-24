@@ -248,6 +248,9 @@ func (h *Handler) EventSave(w http.ResponseWriter, r *http.Request) {
 		Indicators []string
 	}
 	req := eventRequest{}
+	if !LoadForPatch(w, r, &req.Event, h.Store.GetEvent) {
+		return
+	}
 	err := Decode(h.Store, r, &req, func(req *eventRequest, vl model.ValueLists) valid.ValidationError {
 		return ValidateEvent(&req.Event, vl)
 	})
@@ -281,14 +284,19 @@ func (h *Handler) EventSave(w http.ResponseWriter, r *http.Request) {
 
 	err = h.Store.Transaction(func(tx *model.Store) error {
 		var err error
-		dto.Assets, err = getOrCreateAssets(tx, dto.CaseID, req.Assets)
-		if err != nil {
-			return err
+		// a partial update without links keeps the stored ones
+		if !isPatch(r) || req.Assets != nil {
+			dto.Assets, err = getOrCreateAssets(tx, dto.CaseID, req.Assets)
+			if err != nil {
+				return err
+			}
 		}
 
-		dto.Indicators, err = getOrCreateIndicators(tx, dto.CaseID, req.Indicators)
-		if err != nil {
-			return err
+		if !isPatch(r) || req.Indicators != nil {
+			dto.Indicators, err = getOrCreateIndicators(tx, dto.CaseID, req.Indicators)
+			if err != nil {
+				return err
+			}
 		}
 
 		new := dto.ID == "new"

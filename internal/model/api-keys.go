@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/sprungknoedl/dagobert/pkg/fp"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -20,11 +21,18 @@ const (
 // base62 is the alphabet used to encode the checksum, matching GitHub's scheme.
 const base62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
+// APIKeyTypeMCP keys are bound to a user and only work on /mcp.
+const APIKeyTypeMCP = "MCP"
+
 type APIKey struct {
 	Key  string `gorm:"primaryKey"`
 	Name string
 	Type string
 	Hint string
+
+	// UserID is the user an MCP key acts as, nil for every other type.
+	UserID *string
+	User   User `form:"-"`
 }
 
 // GenerateAPIKey mints a new API key. It returns the one-time plaintext shown to
@@ -78,6 +86,7 @@ func keyChecksum(body string) string {
 }
 
 // APIKeyType binds an API key type to the principal its keys authenticate as.
+// A nil principal means the key's own user.
 type APIKeyType struct {
 	Name      string
 	Icon      string
@@ -90,7 +99,7 @@ type APIKeyType struct {
 var APIKeyTypes = []APIKeyType{
 	{"API", "ph-flask", &SystemUser},
 	{"Donald", "ph-bird", &DonaldUser},
-	{"MCP", "ph-cpu", &McpUser},
+	{APIKeyTypeMCP, "ph-cpu", nil},
 }
 
 // APIKeyTypeValues projects the registry into []ValueListItem for views and validation.
@@ -116,6 +125,17 @@ func PrincipalForAPIKeyType(t string) (*User, bool) {
 func (store *Store) ListAPIKeys() ([]APIKey, error) {
 	list := []APIKey{}
 	tx := store.DB.
+		Preload("User").
+		Order("name asc").
+		Find(&list)
+	return list, tx.Error
+}
+
+// ListUserAPIKeys returns the MCP keys of one user.
+func (store *Store) ListUserAPIKeys(uid string) ([]APIKey, error) {
+	list := []APIKey{}
+	tx := store.DB.
+		Where("type = ? AND user_id = ?", APIKeyTypeMCP, uid).
 		Order("name asc").
 		Find(&list)
 	return list, tx.Error
@@ -128,7 +148,7 @@ func (store *Store) GetAPIKey(key string) (APIKey, error) {
 }
 
 func (store *Store) SaveAPIKey(obj APIKey) error {
-	return store.DB.Save(&obj).Error
+	return store.DB.Omit(clause.Associations).Save(&obj).Error
 }
 
 func (store *Store) DeleteAPIKey(key string) error {

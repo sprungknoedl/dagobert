@@ -23,7 +23,7 @@ func (store *Store) ListAssets(cid string) ([]Asset, error) {
 	tx := store.DB.
 		Select("*, (?) as first_seen, (?) as last_seen, (?) as events", fsq, lsq, evq).
 		Where("case_id = ?", cid).
-		Order("name asc").
+		Order("name asc, id asc").
 		Find(&list)
 	return list, tx.Error
 }

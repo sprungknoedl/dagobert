@@ -208,7 +208,7 @@ func TestTaskEditOwnerOptions(t *testing.T) {
 	if !strings.Contains(body, "Analyst Jane") {
 		t.Error("owner select missing the assignable user")
 	}
-	for _, builtin := range []model.User{model.SystemUser, model.DonaldUser, model.McpUser} {
+	for _, builtin := range []model.User{model.SystemUser, model.DonaldUser} {
 		if strings.Contains(body, builtin.Name) {
 			t.Errorf("owner select must not offer builtin user %q", builtin.Name)
 		}

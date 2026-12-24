@@ -127,6 +127,9 @@ func (h *Handler) NoteEdit(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) NoteSave(w http.ResponseWriter, r *http.Request) {
 	dto := model.Note{}
+	if !LoadForPatch(w, r, &dto, h.Store.GetNote) {
+		return
+	}
 	err := Decode(h.Store, r, &dto, ValidateNote)
 	// the URL wins over IDs in the body, as the permission check only sees the URL
 	dto.ID, dto.CaseID = r.PathValue("id"), r.PathValue("cid")

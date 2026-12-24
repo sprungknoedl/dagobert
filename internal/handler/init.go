@@ -128,8 +128,60 @@ func Run(cmd *cobra.Command, args []string) {
 	// --------------------------------------
 	slog.Debug("creating router and registering handlers")
 	router := http.NewServeMux()
+	h := &Handler{Store: db, ACL: acl, Mitre: mitre, Timesketch: ts, TimerWarning: timerWarning, TimerDanger: timerDanger}
+	securedH := a.Require(acl.Protect(securedRoutes(h, a)))
+
+	// static assets
+	router.Handle("GET /public/assets/", Fingerprinted(ServeDir("/public/assets/", assets.FS)))
+	router.Handle("GET /public/assets/vendor/", Immutable(ServeDir("/public/assets/", assets.FS)))
+
+	// auth routes (unauthenticated)
+	router.HandleFunc("GET /auth/login", a.LoginLocal)
+	router.HandleFunc("POST /auth/login", a.LoginLocal)
+	router.HandleFunc("GET /auth/oidc", a.LoginOIDC)
+	router.HandleFunc("GET /auth/callback", a.Callback)
+	router.HandleFunc("GET /auth/logout", a.Logout)
+	router.Handle("/", securedH)
+
+	// --------------------------------------
+	// Server
+	// --------------------------------------
+	// Order matters: Session.LoadAndSave must wrap LoadUser (which reads the
+	// session), and ApiKeyMiddleware wraps both so its Cookie/Authorization
+	// strip happens before any session state is loaded and the system user it
+	// sets is found by LoadUser's context check.
+	var chain http.Handler = router
+	chain = a.LoadUser(chain)
+	chain = FlashToast(chain)
+	chain = ThemeMiddleware(chain)
+	chain = Session.LoadAndSave(chain)
+	chain = auth.ApiKeyMiddleware(db)(chain) // strips browser credentials before session state is loaded
+	chain = http.NewCrossOriginProtection().Handler(chain)
+	chain = Logger(chain)
+	chain = SecurityHeaders(chain)
+	chain = Recover(chain) // outermost: a panic anywhere (incl. the layers below) must not take the server down
+
+	srv := &http.Server{Addr: ":8080", Handler: chain}
+	go func() {
+		<-ctx.Done()
+		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(sctx); err != nil {
+			slog.Error("failed to shut down web server gracefully", "err", err)
+		}
+	}()
+
+	slog.Info("starting web server", "addr", ":8080")
+	err = srv.ListenAndServe()
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
+		slog.Error("failed to start web server", "err", err)
+		return
+	}
+}
+
+// securedRoutes registers the routes that require a signed-in principal.
+func securedRoutes(h *Handler, a *auth.Auth) *http.ServeMux {
 	secured := http.NewServeMux()
-	securedH := a.Require(acl.Protect(secured))
 	a.SetRoutes(secured)
 
 	// index
@@ -142,7 +194,6 @@ func Run(cmd *cobra.Command, args []string) {
 	secured.HandleFunc("POST /auth/changepassword", a.ChangePassword)
 
 	// dashboard
-	h := &Handler{Store: db, ACL: acl, Mitre: mitre, Timesketch: ts, TimerWarning: timerWarning, TimerDanger: timerDanger}
 	secured.HandleFunc("GET /dashboard", h.Dashboard)
 
 	// cases
@@ -311,55 +362,15 @@ func Run(cmd *cobra.Command, args []string) {
 	secured.HandleFunc("GET /cases/{cid}/reports", h.ReportDialog)
 	secured.HandleFunc("POST /cases/{cid}/render", h.ReportGenerate)
 
-	// read-only MCP server (Streamable-HTTP)
-	secured.Handle("/mcp", NewMcpHandler(db))
+	// own MCP keys, open to every signed-in user like the rest of /auth/
+	secured.HandleFunc("GET /auth/apikeys/", h.OwnKeyList)
+	secured.HandleFunc("POST /auth/apikeys/{key}", h.OwnKeySave)
+	secured.HandleFunc("DELETE /auth/apikeys/{key}", h.OwnKeyDelete)
 
-	// static assets
-	router.Handle("GET /public/assets/", Fingerprinted(ServeDir("/public/assets/", assets.FS)))
-	router.Handle("GET /public/assets/vendor/", Immutable(ServeDir("/public/assets/", assets.FS)))
+	// MCP server (Streamable-HTTP), its tools call the routes above in-process
+	secured.Handle("/mcp", NewMcpHandler(h, h.ACL.Protect(secured)))
 
-	// auth routes (unauthenticated)
-	router.HandleFunc("GET /auth/login", a.LoginLocal)
-	router.HandleFunc("POST /auth/login", a.LoginLocal)
-	router.HandleFunc("GET /auth/oidc", a.LoginOIDC)
-	router.HandleFunc("GET /auth/callback", a.Callback)
-	router.HandleFunc("GET /auth/logout", a.Logout)
-	router.Handle("/", securedH)
-
-	// --------------------------------------
-	// Server
-	// --------------------------------------
-	// Order matters: Session.LoadAndSave must wrap LoadUser (which reads the
-	// session), and ApiKeyMiddleware wraps both so its Cookie/Authorization
-	// strip happens before any session state is loaded and the system user it
-	// sets is found by LoadUser's context check.
-	var chain http.Handler = router
-	chain = a.LoadUser(chain)
-	chain = FlashToast(chain)
-	chain = ThemeMiddleware(chain)
-	chain = Session.LoadAndSave(chain)
-	chain = auth.ApiKeyMiddleware(db)(chain) // strips browser credentials before session state is loaded
-	chain = http.NewCrossOriginProtection().Handler(chain)
-	chain = Logger(chain)
-	chain = SecurityHeaders(chain)
-	chain = Recover(chain) // outermost: a panic anywhere (incl. the layers below) must not take the server down
-
-	srv := &http.Server{Addr: ":8080", Handler: chain}
-	go func() {
-		<-ctx.Done()
-		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := srv.Shutdown(sctx); err != nil {
-			slog.Error("failed to shut down web server gracefully", "err", err)
-		}
-	}()
-
-	slog.Info("starting web server", "addr", ":8080")
-	err = srv.ListenAndServe()
-	if err != nil && !errors.Is(err, http.ErrServerClosed) {
-		slog.Error("failed to start web server", "err", err)
-		return
-	}
+	return secured
 }
 
 // Session is the application-wide Session manager. It is initialized by

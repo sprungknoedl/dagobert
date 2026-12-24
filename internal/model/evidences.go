@@ -28,7 +28,7 @@ func (store *Store) ListEvidences(cid string) ([]Evidence, error) {
 	list := []Evidence{}
 	tx := store.DB.
 		Where("case_id = ?", cid).
-		Order("name asc").
+		Order("name asc, id asc").
 		Find(&list)
 	return list, tx.Error
 }

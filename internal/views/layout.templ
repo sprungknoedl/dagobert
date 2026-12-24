@@ -294,26 +294,53 @@ templ sidebar(env Env, title string) {
 			if _, ok := env.Allowed("GET", "/settings/"); ok {
 				@sidebarLink("/settings/", "Settings", "gear-six", title)
 			}
+		</ul>
+		@profileMenu(env)
+	</aside>
+}
+
+// profileMenu is the row at the bottom of the rail holding everything personal.
+// It opens upward, and is a details.dropdown like the toolbar menus, so it
+// works by keyboard and closes on a click outside.
+templ profileMenu(env Env) {
+	<details class="dropdown dropdown-top w-full p-2" data-profile-menu>
+		<summary class="btn btn-ghost w-full flex-nowrap justify-start gap-2 px-1 font-normal is-drawer-close:justify-center">
+			@assigneeAvatars([]model.User{env.User}, 0, avatarSizeSummary)
+			<span class="truncate is-drawer-close:hidden">{ fp.If(env.User.Name != "", env.User.Name, env.User.Login) }</span>
+		</summary>
+		<ul class="menu dropdown-content w-60">
+			<li class="menu-title">
+				<div class="text-base-content">{ env.User.Name }</div>
+				<div class="font-normal">{ env.User.Login }</div>
+				<div class="font-normal">{ env.User.Role }</div>
+			</li>
 			<li>
-				<a data-theme-toggle title="Toggle theme" class="is-drawer-close:tooltip is-drawer-close:tooltip-right" data-tip="Toggle theme">
-					<i class={ "ph ph-6 text-muted " + themeToggleIcon(themeFromContext(ctx)) }></i>
-					<span class="is-drawer-close:hidden">Theme</span>
+				<a href="/auth/changepassword" up-layer="new drawer" data-close-dropdown>
+					<i class="ph ph-6 ph-password text-muted"></i>
+					Password
 				</a>
 			</li>
 			<li>
-				<a href="/auth/changepassword" up-layer="new drawer" class="is-drawer-close:tooltip is-drawer-close:tooltip-right" data-tip="Password">
+				<a href="/auth/apikeys/" up-layer="new drawer" data-close-dropdown>
 					<i class="ph ph-6 ph-key text-muted"></i>
-					<span class="is-drawer-close:hidden">Password</span>
+					MCP Keys
 				</a>
 			</li>
 			<li>
-				<a href="/auth/logout" class="is-drawer-close:tooltip is-drawer-close:tooltip-right" data-tip="Sign out">
+				<button type="button" data-theme-toggle title="Toggle theme">
+					<i class={ "ph ph-6 text-muted " + themeToggleIcon(themeFromContext(ctx)) }></i>
+					Theme
+				</button>
+			</li>
+			<li></li>
+			<li>
+				<a href="/auth/logout">
 					<i class="ph ph-6 ph-sign-out text-muted"></i>
-					<span class="is-drawer-close:hidden">Sign out</span>
+					Sign out
 				</a>
 			</li>
 		</ul>
-	</aside>
+	</details>
 }
 
 templ formatTime(t model.Time) {

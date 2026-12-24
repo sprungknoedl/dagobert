@@ -334,6 +334,9 @@ func (h *Handler) IndicatorEdit(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) IndicatorSave(w http.ResponseWriter, r *http.Request) {
 	dto := model.Indicator{}
+	if !LoadForPatch(w, r, &dto, h.Store.GetIndicator) {
+		return
+	}
 	err := Decode(h.Store, r, &dto, ValidateIndicator)
 	// the URL wins over IDs in the body, as the permission check only sees the URL
 	dto.ID, dto.CaseID = r.PathValue("id"), r.PathValue("cid")

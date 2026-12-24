@@ -25,7 +25,7 @@ func (store *Store) ListComments(cid string, kind string, oid string) ([]Comment
 		Select("comments.*, users.name AS author_name").
 		Joins("LEFT JOIN users ON users.login = comments.author").
 		Where("comments.case_id = ? AND comments.kind = ? AND comments.object_id = ?", cid, kind, oid).
-		Order("comments.time asc").
+		Order("comments.time asc, comments.id asc").
 		Find(&list)
 	return list, tx.Error
 }

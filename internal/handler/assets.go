@@ -114,6 +114,9 @@ func (h *Handler) AssetEdit(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) AssetSave(w http.ResponseWriter, r *http.Request) {
 	dto := model.Asset{}
+	if !LoadForPatch(w, r, &dto, h.Store.GetAsset) {
+		return
+	}
 	err := Decode(h.Store, r, &dto, ValidateAsset)
 	// the URL wins over IDs in the body, as the permission check only sees the URL
 	dto.ID, dto.CaseID = r.PathValue("id"), r.PathValue("cid")
@@ -122,6 +125,17 @@ func (h *Handler) AssetSave(w http.ResponseWriter, r *http.Request) {
 		return
 	} else if err != nil {
 		Warn(w, r, err)
+		return
+	}
+
+	other, err := h.Store.GetAssetByName(dto.CaseID, dto.Name)
+	if err != nil && !errors.Is(err, model.ErrNotFound) {
+		Err(w, r, err)
+		return
+	} else if err == nil && other.ID != dto.ID {
+		vr := valid.ValidationError{"Name": valid.Condition{Name: "Name", Invalid: true,
+			Message: "An asset with this name already exists in this case."}}
+		Render(w, r, http.StatusUnprocessableEntity, views.AssetsOne(h.Env(r), dto, vr), vr)
 		return
 	}
 
