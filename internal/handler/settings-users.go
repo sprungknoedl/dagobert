@@ -7,6 +7,7 @@ import (
 
 	"github.com/sprungknoedl/dagobert/internal/model"
 	"github.com/sprungknoedl/dagobert/internal/views"
+	"github.com/sprungknoedl/dagobert/pkg/fp"
 	"github.com/sprungknoedl/dagobert/pkg/valid"
 )
 
@@ -49,8 +50,16 @@ func (h *Handler) UserSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	isNew := r.PathValue("id") == "new"
+	dto.ID = fp.If(dto.ID == "new", fp.Random(32), dto.ID)
+
 	usr, err := h.Store.GetUser(dto.ID)
-	if err != nil {
+	if isNew && err == nil {
+		dto.ID = "new" // keeps the form in create mode
+		vr := valid.ValidationError{"ID": valid.Condition{Name: "ID", Invalid: true, Message: "A user with this ID already exists."}}
+		Render(w, r, http.StatusUnprocessableEntity, views.SettingsUsersOne(h.Env(r), dto, vr), nil)
+		return
+	} else if err != nil && (!isNew || !errors.Is(err, model.ErrNotFound)) {
 		Warn(w, r, err)
 		return
 	}

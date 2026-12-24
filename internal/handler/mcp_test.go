@@ -632,6 +632,33 @@ func TestMCPKeySettings(t *testing.T) {
 	assert.Contains(t, page, "Uma User")
 }
 
+func TestUserSave(t *testing.T) {
+	app := newTestApp(t)
+	admin := http.Header{"Cookie": {app.cookie(t, "admin").String()}}
+	post := func(path, id, login string) int {
+		values := url.Values{"ID": {id}, "Role": {"User"}, "Name": {login}, "Login": {login}}
+		code, _ := app.do(t, http.MethodPost, "/settings/users/"+path, "application/x-www-form-urlencoded", values.Encode(), admin)
+		return code
+	}
+
+	assert.Equal(t, http.StatusSeeOther, post("new", "new", "generated"))
+	got, err := app.db.GetUserByLogin("generated")
+	require.NoError(t, err)
+	assert.Len(t, got.ID, 32)
+
+	assert.Equal(t, http.StatusSeeOther, post("new", "my-oid", "chosen"))
+	got, err = app.db.GetUser("my-oid")
+	require.NoError(t, err)
+	assert.Equal(t, "chosen", got.Login)
+
+	// creating never overwrites an existing user
+	assert.Equal(t, http.StatusUnprocessableEntity, post("new", "admin", "hijack"))
+	assert.Equal(t, http.StatusSeeOther, post("user", "user", "renamed"))
+	got, err = app.db.GetUser("user")
+	require.NoError(t, err)
+	assert.Equal(t, "renamed", got.Login)
+}
+
 func TestCaseManager(t *testing.T) {
 	app := newTestApp(t)
 	manager := model.User{ID: "manager", Name: "Mia Manager", Login: "mia", Role: "Case Manager"}
