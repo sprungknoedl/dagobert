@@ -163,7 +163,7 @@ func TestInvestigationList(t *testing.T) {
 	header := http.Header{"Cookie": {app.cookie(t, "user").String()}}
 	code, body := app.do(t, http.MethodGet, "/cases/A/investigation/", "", "", header)
 	require.Equal(t, http.StatusOK, code)
-	for _, want := range []string{"Open (2)", "Closed (1)", "1 sub-entry", "Yes. It was.", ">1 for<", ">1 against<", ">1 context<", ">0 for<", "No answer yet"} {
+	for _, want := range []string{"Open (2)", "Closed (1)", "1 sub-entry", "Yes. It was.", ">1 for<", ">1 against<", ">1 context<", ">0 for<", "No answer yet", `<div class="font-semibold text-success">x-Answered</div>`} {
 		assert.Contains(t, body, want)
 	}
 }

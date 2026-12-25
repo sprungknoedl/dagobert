@@ -53,15 +53,15 @@ templ SettingsValueListsOne(env Env, obj model.ValueListItem, vr valid.Validatio
 			<label class="label">
 				State
 				@validationError(vr["State"])
-				<span class="tooltip tooltip-right" data-tip="Colour token used to render this value (e.g. &quot;success&quot;, &quot;warning&quot;, &quot;error&quot;, &quot;info&quot;). Leave empty for default text colour.">
+				<span class="tooltip tooltip-right" data-tip="Colour token used to render this value (e.g. &quot;success&quot;, &quot;warning&quot;, &quot;error&quot;). Leave empty for default text colour.">
 					<i class="ph ph-4 ph-question text-muted cursor-help"></i>
 				</span>
 			</label>
 			<select name="State" class="select w-full">
-				<option disabled value="" selected?={ obj.State == "" }>Select an option</option>
+				<option value="" selected?={ obj.State == "" }>-</option>
 				<option selected?={ obj.State == "success" }>success</option>
 				<option selected?={ obj.State == "warning" }>warning</option>
-				<option selected?={ obj.State == "danger" }>danger</option>
+				<option selected?={ obj.State == "error" }>error</option>
 			</select>
 		</div>
 		@requiredFootnote()

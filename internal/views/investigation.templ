@@ -105,7 +105,8 @@ templ entryRow(env Env, e model.InvestigationEntry, comments map[string]int) {
 		</a>
 		<div class="text-right text-muted tabular-nums">
 			if e.Outcome != "" {
-				<div class="text-primary font-semibold">{ e.Outcome }</div>
+				{{ state := findValue(env.ValueLists.InvestigationOutcomes, e.Outcome).State }}
+				<div class={ "font-semibold", templ.KV("text-"+state, state != "") }>{ e.Outcome }</div>
 			}
 			<div>
 				<span class={ fp.If(len(e.Supports) > 0, "text-success", "") }>{ fmt.Sprintf("%d for", len(e.Supports)) }</span>
