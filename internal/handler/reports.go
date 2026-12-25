@@ -51,6 +51,30 @@ func (h *Handler) ReportGenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	list, err := h.Store.ListInvestigation(cid)
+	if err != nil {
+		Err(w, r, err)
+		return
+	}
+
+	records := model.LinkedRecords{Events: kase.Events, Assets: kase.Assets, Indicators: kase.Indicators, Malware: kase.Malware, Evidences: kase.Evidences}
+	entries := map[string]*model.ReportEntry{}
+	// page order lists parents before their children
+	for _, e := range list {
+		entry := &model.ReportEntry{
+			InvestigationEntry: e,
+			Supports:           records.Select(e.Supports),
+			Contradicts:        records.Select(e.Contradicts),
+			Context:            records.Select(e.Context),
+		}
+		if e.ParentID != nil {
+			entry.Parent = entries[*e.ParentID]
+			entry.Parent.Children = append(entry.Parent.Children, entry)
+		}
+		entries[e.ID] = entry
+		kase.Investigation = append(kase.Investigation, entry)
+	}
+
 	// ---
 	// process report template
 	// ---

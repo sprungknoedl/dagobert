@@ -14,6 +14,11 @@ type ValueLists struct {
 	MalwareStatus   []ValueListItem
 	TaskTypes       []ValueListItem
 
+	InvestigationKinds       []ValueListItem
+	InvestigationPriorities  []ValueListItem
+	InvestigationConfidences []ValueListItem
+	InvestigationOutcomes    []ValueListItem
+
 	UserRoles              []ValueListItem
 	AutomationRuleTriggers []ValueListItem
 }
@@ -84,6 +89,14 @@ func (store *Store) ListValueLists() (ValueLists, error) {
 			valueLists.MalwareStatus = append(valueLists.MalwareStatus, item)
 		case "TaskTypes":
 			valueLists.TaskTypes = append(valueLists.TaskTypes, item)
+		case "InvestigationKinds":
+			valueLists.InvestigationKinds = append(valueLists.InvestigationKinds, item)
+		case "InvestigationPriorities":
+			valueLists.InvestigationPriorities = append(valueLists.InvestigationPriorities, item)
+		case "InvestigationConfidences":
+			valueLists.InvestigationConfidences = append(valueLists.InvestigationConfidences, item)
+		case "InvestigationOutcomes":
+			valueLists.InvestigationOutcomes = append(valueLists.InvestigationOutcomes, item)
 		}
 	}
 

@@ -40,7 +40,7 @@ templ EventsMany(env Env, rows []model.Event, assets []model.Asset, indicators [
 						<th data-sort="value-2" class="sort">Event</th>
 						<th data-sort="value-3" class="sort">Assets</th>
 						<th data-sort="value-4" class="sort">Indicators</th>
-						<th style="width: 7rem"></th>
+						<th style="width: 9rem"></th>
 					</tr>
 				</thead>
 				<tbody class="values">
@@ -88,6 +88,7 @@ templ EventsMany(env Env, rows []model.Event, assets []model.Asset, indicators [
 												<i class="ph ph-5 ph-flag btn-flagged"></i>
 											}
 										}
+										@investigationBtn(env, "events", row.ID)
 										@commentsBtn(env, "events", row.ID, comments)
 										@defaultActionBtns(env, env.Route+row.ID)
 									</div>

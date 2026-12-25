@@ -263,8 +263,9 @@ templ sidebar(env Env, title string) {
 		</ul>
 		if env.Case.ID != "" {
 			<ul class="menu w-full gap-px">
-				<li class="menu-title is-drawer-close:hidden">Investigation</li>
+				<li class="menu-title is-drawer-close:hidden">Case</li>
 				@sidebarLink("/cases/"+env.Case.ID+"/summary/", "Summary", "house", title)
+				@sidebarLink("/cases/"+env.Case.ID+"/investigation/", "Investigation", "magnifying-glass", title)
 				if !env.Case.IsTemplate {
 					@sidebarLink("/cases/"+env.Case.ID+"/events/", "Timeline", "pulse", title)
 					@sidebarLink("/cases/"+env.Case.ID+"/assets/", "Assets", "desktop", title)

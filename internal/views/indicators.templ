@@ -30,7 +30,7 @@ templ IndicatorsMany(env Env, rows []model.Indicator, enrichments map[string][]m
 						<th data-sort="value-5" class="sort">Last seen</th>
 						<th data-sort="value-6" class="sort">Events</th>
 						<th data-sort="value-7" class="sort">Enrichment</th>
-						<th style="width: 7rem"></th>
+						<th style="width: 9rem"></th>
 					</tr>
 				</thead>
 				<tbody class="values">
@@ -100,6 +100,7 @@ templ IndicatorsMany(env Env, rows []model.Indicator, enrichments map[string][]m
 												<i class="ph ph-5 ph-lightning"></i>
 											}
 										}
+										@investigationBtn(env, "indicators", row.ID)
 										@commentsBtn(env, "indicators", row.ID, comments)
 										@defaultActionBtns(env, env.Route+row.ID)
 									</div>

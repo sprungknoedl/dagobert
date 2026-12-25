@@ -21,7 +21,7 @@ func themeFromContext(ctx context.Context) string {
 
 // switchSections are the list sub-pages that exist on every real case and carry
 // no detail id, so a quick case switch can land on their list page directly.
-var switchSections = []string{"events", "assets", "malware", "indicators", "evidences", "tasks", "notes", "summary"}
+var switchSections = []string{"events", "assets", "malware", "indicators", "evidences", "tasks", "notes", "summary", "investigation"}
 
 // SectionSuffix computes the path suffix to preserve when switching from the
 // case identified by cid to another case, given the current route. It keeps the

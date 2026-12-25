@@ -1,0 +1,346 @@
+package views
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/sprungknoedl/dagobert/internal/model"
+	"github.com/sprungknoedl/dagobert/pkg/fp"
+	"github.com/sprungknoedl/dagobert/pkg/valid"
+)
+
+// InvestigationAddRequest is the "Add to investigation" form.
+type InvestigationAddRequest struct {
+	Record  string
+	EntryID string
+	Title   string
+	Stance  string
+}
+
+// entryGroup is a top-level entry with its children.
+type entryGroup struct {
+	model.InvestigationEntry
+	Children []model.InvestigationEntry
+}
+
+// groupEntries splits the page order of ListInvestigation into groups. A group
+// is open as long as any of its entries is.
+func groupEntries(rows []model.InvestigationEntry) (open []entryGroup, closed []entryGroup) {
+	groups := []entryGroup{}
+	for _, e := range rows {
+		if e.ParentID == nil {
+			groups = append(groups, entryGroup{InvestigationEntry: e})
+		} else {
+			last := &groups[len(groups)-1]
+			last.Children = append(last.Children, e)
+		}
+	}
+	for _, g := range groups {
+		if g.Outcome == "" || slices.ContainsFunc(g.Children, func(e model.InvestigationEntry) bool { return e.Outcome == "" }) {
+			open = append(open, g)
+		} else {
+			closed = append(closed, g)
+		}
+	}
+	return open, closed
+}
+
+templ InvestigationMany(env Env, rows []model.InvestigationEntry, comments map[string]int) {
+	{{ open, closed := groupEntries(rows) }}
+	@layout() {
+		@list(env, "Investigation") {
+			if len(rows) == 0 {
+				<table class="table">
+					<tbody class="values">
+						@emptyTable(env, "Nothing to find out yet.", "Write down the open questions, theories and loose leads of this case. Link the records that speak for or against them.")
+					</tbody>
+				</table>
+			} else {
+				<div data-investigation>
+					@entrySection(env, "Open", open, true, comments)
+					@entrySection(env, "Closed", closed, len(open) == 0, comments)
+				</div>
+			}
+		}
+	}
+}
+
+templ entrySection(env Env, name string, groups []entryGroup, expanded bool, comments map[string]int) {
+	if len(groups) > 0 {
+		<details data-fold={ name } open?={ expanded }>
+			<summary class="px-4 py-3 cursor-pointer text-sm font-semibold">{ fmt.Sprintf("%s (%d)", name, len(groups)) }</summary>
+			<ul class="list">
+				for _, g := range groups {
+					@entryRow(env, g.InvestigationEntry, comments) {
+						if len(g.Children) > 0 {
+							<details class="list-col-wrap col-start-1 col-span-3 -mr-4" data-fold={ g.ID }>
+								<summary class="cursor-pointer text-muted">{ fp.If(len(g.Children) == 1, "1 sub-entry", fmt.Sprintf("%d sub-entries", len(g.Children))) }</summary>
+								<ul class="list">
+									for _, e := range g.Children {
+										@entryRow(env, e, comments)
+									}
+								</ul>
+							</details>
+						}
+					}
+				}
+			</ul>
+		</details>
+	}
+}
+
+templ entryRow(env Env, e model.InvestigationEntry, comments map[string]int) {
+	{{ search := strings.Join([]string{e.Handle(), e.Title, e.Kind, e.Answer, e.Priority, e.Confidence, e.Owner.Name, fp.If(e.Outcome == "", "Open", e.Outcome)}, " ") }}
+	<li class="list-row" data-entry data-search={ search }>
+		<a class="list-col-grow" href={ env.Route + e.ID } up-method="GET" up-layer="new drawer" up-accept-location={ env.Route }>
+			<div class="font-semibold"><span class="font-mono font-normal text-muted">{ e.Handle() }</span> { e.Title }</div>
+			<p class="line-clamp-2 text-muted">
+				if text := conclusion(e.Answer); text != "" {
+					{ text }
+				} else {
+					No answer yet
+				}
+			</p>
+		</a>
+		<div class="text-right text-muted tabular-nums">
+			if e.Outcome != "" {
+				<div class="text-primary font-semibold">{ e.Outcome }</div>
+			}
+			<div>
+				<span class={ fp.If(len(e.Supports) > 0, "text-success", "") }>{ fmt.Sprintf("%d for", len(e.Supports)) }</span>
+				/
+				<span class={ fp.If(len(e.Contradicts) > 0, "text-error", "") }>{ fmt.Sprintf("%d against", len(e.Contradicts)) }</span>
+				/
+				<span>{ fmt.Sprintf("%d context", len(e.Context)) }</span>
+			</div>
+		</div>
+		<div class="join text-muted">
+			@commentsBtn(env, "investigation", e.ID, comments)
+			@actionBtn(env, "DELETE", env.Route+e.ID) {
+				<i class="ph ph-5 ph-trash"></i>
+			}
+		</div>
+		{ children... }
+	</li>
+}
+
+// linkedRecord is a row of the linked records list.
+type linkedRecord struct {
+	Ref, Icon, Type, When, Label string
+}
+
+func linkedRecords(env Env, records model.LinkedRecords) []linkedRecord {
+	when := func(t model.Time) string {
+		if t.IsZero() {
+			return ""
+		}
+		return t.Format("2006-01-02 15:04:05 Z07:00")
+	}
+	icon := func(list []model.ValueListItem, value, fallback string) string {
+		if x := findValue(list, value); x.Icon != "" {
+			return x.Icon
+		}
+		return fallback
+	}
+
+	rows := []linkedRecord{}
+	for _, x := range records.Events {
+		rows = append(rows, linkedRecord{"events/" + x.ID, icon(env.ValueLists.EventTypes, x.Type, "ph-pulse"), x.Type, when(x.Time), abbreviate(x.Event)})
+	}
+	for _, x := range records.Assets {
+		rows = append(rows, linkedRecord{"assets/" + x.ID, icon(env.ValueLists.AssetTypes, x.Type, "ph-desktop"), x.Type, "", x.Name})
+	}
+	for _, x := range records.Indicators {
+		rows = append(rows, linkedRecord{"indicators/" + x.ID, icon(env.ValueLists.IndicatorTypes, x.Type, "ph-fingerprint"), x.Type, "", x.Value})
+	}
+	for _, x := range records.Malware {
+		rows = append(rows, linkedRecord{"malware/" + x.ID, "ph-bug-beetle", "Malware", "", x.Path})
+	}
+	for _, x := range records.Evidences {
+		rows = append(rows, linkedRecord{"evidences/" + x.ID, icon(env.ValueLists.EvidenceTypes, x.Type, "ph-cube"), x.Type, "", x.Name})
+	}
+	return rows
+}
+
+templ InvestigationOne(env Env, obj model.InvestigationEntry, users []model.User, entries []model.InvestigationEntry, records model.LinkedRecords, vr valid.ValidationError) {
+	{{ uri := "/cases/" + obj.CaseID + "/investigation/" + obj.ID }}
+	{{ title := fp.If(obj.ID == "new", "Add investigation entry", fp.If(obj.Title == "", "Edit investigation entry", obj.Title)) }}
+	{{ hasChildren := slices.ContainsFunc(entries, func(e model.InvestigationEntry) bool { return e.ParentID != nil && *e.ParentID == obj.ID }) }}
+	// open the tab that holds the first error, so a failed save never looks silent
+	{{
+		failed := func(names ...string) bool {
+			return slices.ContainsFunc(names, func(n string) bool { _, ok := vr[n]; return ok })
+		}
+	}}
+	{{ details := failed("Title", "Kind", "ParentID", "Priority", "Owner") || (obj.ID == "new" && !failed("Answer", "Confidence", "Outcome", "Supports", "Contradicts", "Context")) }}
+	@form(env, uri, title, withSerial(fp.If(obj.ID == "new", "", obj.Handle()))) {
+		@hiddenField("ID", obj.ID)
+		@hiddenField("CaseID", obj.CaseID)
+		<div class="tabs tabs-border">
+			<input type="radio" name="Tab" class="tab" aria-label="Details" checked?={ details }/>
+			<div class="tab-content pt-4">
+				<div class="flex flex-col gap-4">
+					@stringField("Title", obj.Title, required(), withLabel("Title"), withError(vr["Title"]))
+					@selectField("Kind", obj.Kind, env.ValueLists.InvestigationKinds, required(), withLabel("Kind"), withError(vr["Kind"]))
+					if !hasChildren {
+						<div class="fieldset">
+							<label class="label">
+								Parent
+								@validationError(vr["ParentID"])
+							</label>
+							<select name="ParentID" class="choices select w-full">
+								<option value="">None</option>
+								for _, e := range entries {
+									if e.ID != obj.ID && e.ParentID == nil {
+										<option value={ e.ID } selected?={ obj.ParentID != nil && *obj.ParentID == e.ID }>{ e.Handle() + " " + e.Title }</option>
+									}
+								}
+							</select>
+						</div>
+					}
+					@optionalField("Priority", obj.Priority, env.ValueLists.InvestigationPriorities, vr["Priority"])
+					<div class="fieldset">
+						<label class="label">
+							Owner
+							@validationError(vr["OwnerID"])
+							@validationError(vr["Owner"])
+						</label>
+						<select name="OwnerID" class="choices select w-full">
+							<option value="">Unassigned</option>
+							for _, u := range users {
+								<option value={ u.ID } selected?={ obj.OwnerID != nil && *obj.OwnerID == u.ID }>{ u.Name }</option>
+							}
+						</select>
+					</div>
+					@customAttributes(env, "Investigation", obj.Custom)
+					@requiredFootnote()
+				</div>
+			</div>
+			<input type="radio" name="Tab" class="tab" aria-label="Findings" checked?={ !details }/>
+			<div class="tab-content pt-4">
+				<div class="flex flex-col gap-4">
+					@markdownField("Answer", obj.Answer, withLabel("Answer"), withHint("Start with the conclusion. The list only shows the first paragraph."), withError(vr["Answer"]))
+					<div class="grid grid-cols-2 gap-4">
+						@optionalField("Confidence", obj.Confidence, env.ValueLists.InvestigationConfidences, vr["Confidence"])
+						@optionalField("Outcome", obj.Outcome, env.ValueLists.InvestigationOutcomes, vr["Outcome"])
+					</div>
+					if obj.ID != "new" {
+						<div class="fieldset" data-record-links>
+							<label class="label">
+								Linked records
+								@validationError(vr["Supports"])
+								@validationError(vr["Contradicts"])
+								@validationError(vr["Context"])
+							</label>
+							if len(obj.Supports)+len(obj.Contradicts)+len(obj.Context) == 0 {
+								<p class="text-sm text-muted">No linked records yet.</p>
+							}
+							<table class="table table-sm">
+								<tbody>
+									for _, stance := range []struct {
+	name string
+	refs []string
+}{{"Supports", obj.Supports}, {"Contradicts", obj.Contradicts}, {"Context", obj.Context}} {
+										for _, x := range linkedRecords(env, records.Select(stance.refs)) {
+											<tr>
+												<td class="w-0"><i class={ "ph ph-5 text-muted", x.Icon } title={ x.Type }></i></td>
+												<td>
+													<input type="hidden" name={ stance.name } value={ x.Ref }/>
+													<div class="break-all">{ x.Label }</div>
+													<div class="font-mono text-xs text-muted">{ x.When }</div>
+												</td>
+												<td class="w-36">
+													<select class="select select-sm has-[option[value=Supports]:checked]:text-success has-[option[value=Contradicts]:checked]:text-error [&_option]:text-base-content" aria-label="Stance" data-record-stance>
+														for _, name := range []string{"Supports", "Contradicts", "Context"} {
+															<option value={ name } selected?={ name == stance.name }>{ name }</option>
+														}
+													</select>
+												</td>
+												<td class="w-0">
+													<button type="button" class="btn btn-xs btn-ghost" title="Remove link" aria-label="Remove link" data-record-remove><i class="ph ph-5 ph-x"></i></button>
+												</td>
+											</tr>
+										}
+									}
+								</tbody>
+							</table>
+							<p class="text-sm text-muted">To link a record, use <i class="ph ph-4 ph-magnifying-glass-plus"></i> "Add to investigation" on its page.</p>
+						</div>
+					}
+				</div>
+			</div>
+		</div>
+	}
+}
+
+// optionalField is a value-list select that may stay empty. A stored value the
+// list no longer has is kept, so saving doesn't silently replace it.
+templ optionalField(name string, value string, items []model.ValueListItem, cond valid.Condition) {
+	<div class="fieldset">
+		<label class="label">
+			{ name }
+			@validationError(cond)
+		</label>
+		<select name={ name } class="select w-full">
+			<option value="" selected?={ value == "" }>-</option>
+			for _, e := range items {
+				<option selected?={ e.Name == value }>{ e.Name }</option>
+			}
+			if value != "" && !slices.ContainsFunc(items, func(e model.ValueListItem) bool { return e.Name == value }) {
+				<option selected>{ value }</option>
+			}
+		</select>
+	</div>
+}
+
+// abbreviate shortens an event text to fit a select option.
+func abbreviate(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > 80 {
+		return string(r[:80]) + "…"
+	}
+	return s
+}
+
+templ InvestigationAdd(env Env, obj InvestigationAddRequest, entries []model.InvestigationEntry, vr valid.ValidationError) {
+	@form(env, "/cases/"+env.Case.ID+"/investigation/add", "Add to investigation") {
+		@hiddenField("Record", obj.Record)
+		@validationError(vr["Record"])
+		<div class="fieldset">
+			<label class="label">
+				Open entry
+				@validationError(vr["EntryID"])
+			</label>
+			<select name="EntryID" class="choices select w-full">
+				<option value="">New entry</option>
+				for _, e := range entries {
+					if e.Outcome == "" {
+						<option value={ e.ID } selected?={ obj.EntryID == e.ID }>{ e.Handle() + " " + e.Title }</option>
+					}
+				}
+			</select>
+		</div>
+		@stringField("Title", obj.Title, withLabel("Title of a new entry"), withError(vr["Title"]))
+		@validationError(vr["Kind"])
+		<div class="fieldset">
+			<label class="label">
+				Stance
+				@validationError(vr["Stance"])
+			</label>
+			<select name="Stance" class="select w-full">
+				<option value={ model.StanceSupports } selected?={ obj.Stance == model.StanceSupports }>Supports</option>
+				<option value={ model.StanceContradicts } selected?={ obj.Stance == model.StanceContradicts }>Contradicts</option>
+				<option value={ model.StanceContext } selected?={ obj.Stance == model.StanceContext }>Context</option>
+			</select>
+		</div>
+	}
+}
+
+templ investigationBtn(env Env, kind string, id string) {
+	if url, ok := env.Allowed("POST", "/cases/"+env.Case.ID+"/investigation/add"); ok {
+		<a class="join-item btn btn-xs btn-ghost" href={ url + "?record=" + kind + "/" + id } up-layer="new drawer" title="Add to investigation" aria-label="Add to investigation">
+			<i class="ph ph-5 ph-magnifying-glass-plus"></i>
+		</a>
+	}
+}

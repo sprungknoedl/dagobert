@@ -124,6 +124,7 @@ onload = (event) => {
 
     up.compiler('select.choices:is([multiple])', (elem, data) => {
         new Choices(elem, {
+            searchResultLimit: 50, // the default of 4 silently hides matches
             addItems: true,
             addChoices: true,
             classNames: {
@@ -139,6 +140,7 @@ onload = (event) => {
 
     up.compiler('select.choices:not([multiple])', (elem, data) => {
         new Choices(elem, {
+            searchResultLimit: 50, // the default of 4 silently hides matches
             classNames: {
                 containerOuter: ['choices', 'overflow-hidden'],
                 listDropdown: ['choices__list--dropdown', 'dropdown-content'],
@@ -365,6 +367,19 @@ up.compiler('[data-apply-template-name]', (el) => {
 up.compiler('[data-on-accepted=reload-list]', (link) => {
     link.addEventListener('up:layer:accepted', () => up.reload('#list'));
 });
+// Linked records of an investigation entry: the stance select renames the
+// hidden input that carries the record.
+up.compiler('[data-record-links]', (elem) => {
+    elem.addEventListener('change', (event) => {
+        if (event.target.matches('[data-record-stance]')) {
+            event.target.closest('tr').querySelector('input').name = event.target.value;
+        }
+    });
+    elem.addEventListener('click', (event) => {
+        if (event.target.closest('[data-record-remove]')) { event.target.closest('tr').remove(); }
+    });
+});
+
 up.compiler('[data-on-accepted=reload-main-root]', (link) => {
     link.addEventListener('up:layer:accepted', () => up.reload('main', { layer: 'root' }));
 });
@@ -507,6 +522,40 @@ up.compiler('textarea[data-markdown]', (textarea) => {
         holder.remove();
         textarea.hidden = false;
     };
+});
+
+// Investigation page: folds keep their state when a save reloads the list, and
+// the row filter opens the folds that hold a match.
+const investigationFolds = new Map();
+
+up.compiler('[data-investigation]', (elem) => {
+    const folds = [...elem.querySelectorAll('[data-fold]')].map((fold) => {
+        const key = fold.dataset.fold;
+        // click also fires for the keyboard, and only for the user's own toggles
+        fold.querySelector('summary').addEventListener('click', () => investigationFolds.set(key, !fold.open));
+        return { fold, key, initial: fold.open };
+    });
+    const entries = [...elem.querySelectorAll('[data-entry]')];
+    const search = elem.closest('main')?.querySelector("[name='search']");
+
+    const update = () => {
+        const query = search?.value.trim().toLowerCase() ?? '';
+        const matches = (entry) => entry.dataset.search.toLowerCase().includes(query);
+        entries.forEach((entry) => {
+            const parent = entry.parentElement.closest('[data-entry]');
+            entry.hidden = !matches(entry) && !(parent && matches(parent))
+                && ![...entry.querySelectorAll('[data-entry]')].some(matches);
+        });
+        folds.forEach(({ fold, key, initial }) => {
+            const inside = [...fold.querySelectorAll('[data-entry]')];
+            fold.hidden = inside.every((entry) => entry.hidden);
+            fold.open = query ? inside.some(matches) : investigationFolds.get(key) ?? initial;
+        });
+    };
+
+    update();
+    search?.addEventListener('input', update);
+    return () => search?.removeEventListener('input', update);
 });
 
 // Collapse long markdown previews in tables. CSS caps .markdown-preview at a

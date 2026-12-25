@@ -113,6 +113,17 @@ func ValidateTask(dto *model.Task, valueLists model.ValueLists) valid.Validation
 	})
 }
 
+func ValidateInvestigationEntry(dto *model.InvestigationEntry, valueLists model.ValueLists) valid.ValidationError {
+	return valid.Check([]valid.Condition{
+		{Name: "Title", Missing: dto.Title == ""},
+		{Name: "Kind", Message: "Invalid kind.", Missing: dto.Kind == "", Invalid: !inValueList(valueLists.InvestigationKinds, dto.Kind)},
+		{Name: "Priority", Message: "Invalid value.", Invalid: dto.Priority != "" && !inValueList(valueLists.InvestigationPriorities, dto.Priority)},
+		{Name: "Confidence", Message: "Invalid value.", Invalid: dto.Confidence != "" && !inValueList(valueLists.InvestigationConfidences, dto.Confidence)},
+		{Name: "Outcome", Message: "Invalid value.", Invalid: dto.Outcome != "" && !inValueList(valueLists.InvestigationOutcomes, dto.Outcome)},
+		{Name: "Answer", Message: "An answer is required to set an outcome.", Invalid: dto.Outcome != "" && strings.TrimSpace(dto.Answer) == ""},
+	})
+}
+
 func ValidateReportTemplate(dto *model.ReportTemplate, valueLists model.ValueLists) valid.ValidationError {
 	return valid.Check([]valid.Condition{
 		{
@@ -157,7 +168,7 @@ func ValidateAutomationRule(dto *model.AutomationRule, valueLists model.ValueLis
 }
 
 func ValidateCustomAttribute(dto *model.CustomAttribute, _ model.ValueLists) valid.ValidationError {
-	entities := []string{"Case", "Asset", "Event", "Evidence", "Indicator", "Malware", "Note", "Task"}
+	entities := []string{"Case", "Asset", "Event", "Evidence", "Indicator", "Malware", "Note", "Task", "Investigation"}
 	types := []string{"string", "textfield", "checkbox", "date", "datetime", "select"}
 
 	return valid.Check([]valid.Condition{
@@ -169,7 +180,7 @@ func ValidateCustomAttribute(dto *model.CustomAttribute, _ model.ValueLists) val
 
 func ValidateValueListItem(dto *model.ValueListItem, _ model.ValueLists) valid.ValidationError {
 	states := []string{"", "success", "warning", "error"}
-	valueLists := []string{"AssetStatus", "AssetTypes", "CaseSeverities", "CaseOutcomes", "EventTypes", "EvidenceTypes", "IndicatorStatus", "IndicatorTypes", "MalwareStatus", "TaskTypes"}
+	valueLists := []string{"AssetStatus", "AssetTypes", "CaseSeverities", "CaseOutcomes", "EventTypes", "EvidenceTypes", "IndicatorStatus", "IndicatorTypes", "MalwareStatus", "TaskTypes", "InvestigationKinds", "InvestigationPriorities", "InvestigationConfidences", "InvestigationOutcomes"}
 
 	return valid.Check([]valid.Condition{
 		{Name: "ID", Missing: dto.ID == ""},

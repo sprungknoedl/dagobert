@@ -34,6 +34,8 @@ type mcpType struct {
 	required string   // fields a new record needs, for the tool description
 	search   []string // text fields the list tool searches, besides custom attributes
 	filters  []string // list filters the type supports
+	label    string   // name in tool descriptions, if the plural isn't enough
+	note     string   // appended to the save tool description
 }
 
 // mcpProps maps a field or argument name to its JSON schema.
@@ -147,6 +149,27 @@ var mcpTypes = []mcpType{
 		required: "Type, Task",
 		search:   []string{"Task", "Type"},
 		filters:  []string{"type", "done"},
+	},
+	{
+		name: "investigation",
+		fields: mcpProps{
+			"Title":       mcpString("The question, hypothesis or lead."),
+			"Kind":        mcpString("An InvestigationKinds value."),
+			"ParentID":    mcpString(`ID of the parent entry, "" makes the entry top-level. Nesting is one level deep.`),
+			"Priority":    mcpString("An InvestigationPriorities value."),
+			"OwnerID":     mcpString("User ID of the owner."),
+			"Answer":      mcpString("Current best answer, markdown."),
+			"Confidence":  mcpString("An InvestigationConfidences value."),
+			"Outcome":     mcpString(`An InvestigationOutcomes value, closes the entry and needs an Answer. "" reopens it.`),
+			"Supports":    mcpStrings(`Records supporting the entry as "<type>/<ID>", type being events, assets, indicators, malware or evidences. Replaces the list.`),
+			"Contradicts": mcpStrings("Records contradicting the entry, like Supports."),
+			"Context":     mcpStrings("Records giving context, like Supports."),
+			"Custom":      mcpCustom,
+		},
+		required: "Title, Kind",
+		search:   []string{"Title", "Answer", "Kind", "Outcome"},
+		label:    "investigation entries (questions, hypotheses and leads)",
+		note:     " Outcomes are normally a human decision.",
 	},
 	{
 		name: "notes",
@@ -394,7 +417,7 @@ func (m *mcpServer) buildTools() []mcpTool {
 
 		list := mcpTool{
 			name:     "list_" + typ.name,
-			desc:     fmt.Sprintf("List the %s of a case.", typ.name),
+			desc:     fmt.Sprintf("List the %s of a case.", cmp.Or(typ.label, typ.name)),
 			props:    listProps(extra),
 			required: required,
 			method:   http.MethodGet, path: listPath,
@@ -406,7 +429,7 @@ func (m *mcpServer) buildTools() []mcpTool {
 			name: "save_" + typ.name,
 			desc: fmt.Sprintf(`Create or update %s of a case. A record without ID is created and needs %s. `+
 				`A record with ID is updated: fields not given stay unchanged, "" clears a text or date field and [] a list. `+
-				`Records are saved independently, the response has one result per record.`, typ.name, typ.required),
+				`Records are saved independently, the response has one result per record.`, cmp.Or(typ.label, typ.name), typ.required) + typ.note,
 			write: true,
 			props: mcpProps{
 				"case_id": caseID,
@@ -647,6 +670,11 @@ func (m *mcpServer) getValueLists(context.Context, mcpObject) (any, error) {
 		"IndicatorTLPs":   vl.IndicatorTLPs,
 		"MalwareStatus":   vl.MalwareStatus,
 		"TaskTypes":       vl.TaskTypes,
+
+		"InvestigationKinds":       vl.InvestigationKinds,
+		"InvestigationPriorities":  vl.InvestigationPriorities,
+		"InvestigationConfidences": vl.InvestigationConfidences,
+		"InvestigationOutcomes":    vl.InvestigationOutcomes,
 	} {
 		lists[name] = []string{}
 		for _, item := range items {

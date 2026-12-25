@@ -16,7 +16,7 @@ templ SettingsCaseTemplatesMany(env Env, rows []model.Case) {
 				</thead>
 				<tbody class="values">
 					if len(rows) == 0 {
-						@emptyTable(env, "No case templates yet.", "Create a blank template and fill in its tasks and notes via the case views, or promote an existing case into a reusable template.")
+						@emptyTable(env, "No case templates yet.", "Create a blank template and fill in its investigation entries, tasks and notes via the case views, or promote an existing case into a reusable template.")
 					}
 					for _, row := range rows {
 						<tr>
@@ -58,7 +58,7 @@ templ SettingsCaseTemplatesPromote(env Env, cases []model.Case) {
 	@form(env, "/settings/case-templates/promote", "Promote case to template") {
 		<p class="flex items-center gap-2">
 			<i class="ph ph-5 ph-info inline-block"></i>
-			Copies the case's tasks and notes into a new template. The source case is left unchanged.
+			Copies the case's investigation entries, tasks and notes into a new template. The source case is left unchanged.
 		</p>
 		<div class="fieldset">
 			<label class="label">

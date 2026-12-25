@@ -3,6 +3,7 @@ package model
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/sprungknoedl/dagobert/pkg/fp"
 )
@@ -35,6 +36,8 @@ type Manifest struct {
 // many2many event links are flattened onto each event as id lists rather than
 // as separate join arrays.
 type CaseArchive struct {
+	Investigation []InvestigationEntry `json:"investigation"`
+
 	Case         Case           `json:"case"`
 	Assets       []Asset        `json:"assets"`
 	Indicators   []Indicator    `json:"indicators"`
@@ -83,6 +86,11 @@ func (store *Store) ExportCaseArchive(cid string) (CaseArchive, error) {
 		return CaseArchive{}, err
 	}
 
+	entries, err := store.ListInvestigation(cid)
+	if err != nil {
+		return CaseArchive{}, err
+	}
+
 	// the case row carries the scalar fields only; the child collections live in
 	// their own top-level arrays
 	kase := obj
@@ -95,6 +103,10 @@ func (store *Store) ExportCaseArchive(cid string) (CaseArchive, error) {
 	kase.Tasks = nil
 
 	arch := CaseArchive{
+		Investigation: fp.Apply(entries, func(e InvestigationEntry) InvestigationEntry {
+			e.OwnerID, e.Owner = nil, User{}
+			return e
+		}),
 		Case:       kase,
 		Assets:     obj.Assets,
 		Indicators: obj.Indicators,
@@ -133,7 +145,7 @@ func (store *Store) ImportCaseArchive(arch CaseArchive) error {
 		}
 
 		// order matters for the foreign keys and join links:
-		// case -> evidences/assets/indicators -> events (+joins) -> malware -> notes -> tasks
+		// case -> evidences/assets/indicators -> events (+joins) -> malware -> notes -> investigation -> tasks
 		if err := tx.SaveCase(arch.Case); err != nil {
 			return err
 		}
@@ -175,6 +187,12 @@ func (store *Store) ImportCaseArchive(arch CaseArchive) error {
 		}
 		for _, n := range arch.Notes {
 			if err := tx.SaveNote(arch.Case.ID, n); err != nil {
+				return err
+			}
+		}
+		// page order lists parents before their children
+		for _, e := range arch.Investigation {
+			if err := tx.SaveInvestigationEntry(arch.Case.ID, e); err != nil {
 				return err
 			}
 		}
@@ -243,6 +261,22 @@ func (store *Store) ForkCase(srcID string, dst Case) (Case, error) {
 		arch.Notes[i].ID = remap(arch.Notes[i].ID)
 		arch.Notes[i].CaseID = dst.ID
 	}
+	remapRef := func(ref string) string {
+		kind, id, _ := strings.Cut(ref, "/")
+		return kind + "/" + remap(id)
+	}
+	for i := range arch.Investigation {
+		e := &arch.Investigation[i]
+		e.ID = remap(e.ID)
+		e.CaseID = dst.ID
+		if e.ParentID != nil {
+			id := remap(*e.ParentID)
+			e.ParentID = &id
+		}
+		e.Supports = fp.Apply(e.Supports, remapRef)
+		e.Contradicts = fp.Apply(e.Contradicts, remapRef)
+		e.Context = fp.Apply(e.Context, remapRef)
+	}
 	for i := range arch.Tasks {
 		arch.Tasks[i].ID = remap(arch.Tasks[i].ID)
 		arch.Tasks[i].CaseID = dst.ID
@@ -283,6 +317,7 @@ func (store *Store) assertNoCollisions(arch CaseArchive) error {
 		{"events", fp.Apply(arch.Events, func(e ArchiveEvent) string { return e.ID })},
 		{"malware", fp.Apply(arch.Malware, func(m Malware) string { return m.ID })},
 		{"notes", fp.Apply(arch.Notes, func(n Note) string { return n.ID })},
+		{"investigation", fp.Apply(arch.Investigation, func(e InvestigationEntry) string { return e.ID })},
 		{"tasks", fp.Apply(arch.Tasks, func(t Task) string { return t.ID })},
 		{"evidences", fp.Apply(arch.Evidences, func(e Evidence) string { return e.ID })},
 		{"comments", fp.Apply(arch.Comments, func(c Comment) string { return c.ID })},

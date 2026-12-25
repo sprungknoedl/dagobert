@@ -36,7 +36,7 @@ templ AssetsMany(env Env, title string, rows []model.Asset, comments map[string]
 						<th data-sort="value-3" class="sort">Address / Domain</th>
 						<th data-sort="value-4" class="sort">Seen</th>
 						<th data-sort="value-5" class="sort">Notes</th>
-						<th style="width: 7rem"></th>
+						<th style="width: 9rem"></th>
 					</tr>
 				</thead>
 				<tbody class="values">
@@ -71,6 +71,7 @@ templ AssetsMany(env Env, title string, rows []model.Asset, comments map[string]
 								<td class="value-5" data-search={ row.Notes }>{ row.Notes } </td>
 								<td class="text-right">
 									<div class="join">
+										@investigationBtn(env, "assets", row.ID)
 										@commentsBtn(env, "assets", row.ID, comments)
 										@defaultActionBtns(env, env.Route+row.ID)
 									</div>

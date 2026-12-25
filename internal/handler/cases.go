@@ -263,6 +263,20 @@ func outstandingOnClose(store *model.Store, dto model.Case) ([]string, error) {
 		messages = append(messages, fmt.Sprintf("%d asset%s still under investigation", untriaged, fp.If(untriaged == 1, "", "s")))
 	}
 
+	entries, err := store.ListInvestigation(dto.ID)
+	if err != nil {
+		return nil, err
+	}
+	unanswered := 0
+	for _, e := range entries {
+		if e.Outcome == "" {
+			unanswered++
+		}
+	}
+	if unanswered > 0 {
+		messages = append(messages, fmt.Sprintf("%d investigation %s still open", unanswered, fp.If(unanswered == 1, "entry", "entries")))
+	}
+
 	if dto.Classification == "" {
 		messages = append(messages, "Classification not set")
 	}
@@ -426,7 +440,7 @@ func (h *Handler) CaseSave(w http.ResponseWriter, r *http.Request) {
 		modules.TriggerOnCaseUpdated(h.Store, dto)
 	}
 
-	// instantiate from a template: copy its tasks and notes into the new case.
+	// instantiate from a template: copy its investigation entries, tasks and notes into the new case.
 	// Only honored when creating; ignored when editing an existing case.
 	if new && template != "" {
 		if _, err := h.Store.CloneCaseContents(template, dto); err != nil {

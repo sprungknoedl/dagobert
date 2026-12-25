@@ -52,6 +52,33 @@ And these slices of related records:
 
 Reference a scalar directly: `{{ .Case.Name }}`.
 
+### Investigation entries
+
+`.Case.Investigation` holds all questions, hypotheses and leads of the case, in
+the order of the Investigation page: each top-level entry is followed by its
+children.
+
+- Fields: `.Handle` (such as `Q-001`), `.Kind`, `.Title`, `.Priority`, `.Owner.Name`, `.Answer`,
+  `.Confidence`, `.Outcome` (empty while open), `.Custom`.
+- `.Parent` (empty for top-level entries) and `.Children` are entries with the
+  same fields.
+- `.Supports`, `.Contradicts`, `.Context` — the linked records by stance. Each
+  has the lists `.Events`, `.Assets`, `.Indicators`, `.Malware` and
+  `.Evidences`, with the fields listed above.
+
+For example, to print the top-level entries as "Key questions":
+
+```
+Key questions
+
+{{ range .Case.Investigation }}{{ if not .Parent }}{{ .Title }}
+{{ .Answer | default "Still open." }}
+{{ range .Children }}Follow-up: {{ .Title }} ({{ .Outcome | default "open" }})
+{{ end }}{{ range .Supports.Events }}Supported by: {{ .Event }}
+{{ end }}{{ range .Contradicts.Events }}Contradicted by: {{ .Event }}
+{{ end }}{{ end }}{{ end }}
+```
+
 ## Looping and conditionals
 
 Use `range` to repeat content for every record in a slice, and `if` to include

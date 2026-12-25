@@ -4,7 +4,7 @@ import "slices"
 
 // CommentKinds are the sub-object route segments that can carry comments; the
 // values double as the table names of the parent objects.
-var CommentKinds = []string{"events", "assets", "indicators", "evidences", "malware", "tasks"}
+var CommentKinds = []string{"events", "assets", "indicators", "evidences", "malware", "tasks", "investigation"}
 
 type Comment struct {
 	ID       string
@@ -82,8 +82,13 @@ func (store *Store) HasCaseObject(cid string, kind string, oid string) (bool, er
 	return n > 0, err
 }
 
-// deleteObjectComments removes the comments attached to one parent object;
-// called from the parent Delete* store methods.
-func (store *Store) deleteObjectComments(cid string, kind string, oid string) error {
+// deleteObjectRefs removes the comments and investigation links attached to one
+// parent object; called from the parent Delete* store methods.
+func (store *Store) deleteObjectRefs(cid string, kind string, oid string) error {
+	entries := store.DB.Model(&InvestigationEntry{}).Select("id").Where("case_id = ?", cid)
+	err := store.DB.Delete(&InvestigationLink{}, "kind = ? AND object_id = ? AND entry_id IN (?)", kind, oid, entries).Error
+	if err != nil {
+		return err
+	}
 	return store.DB.Delete(&Comment{}, "case_id = ? AND kind = ? AND object_id = ?", cid, kind, oid).Error
 }

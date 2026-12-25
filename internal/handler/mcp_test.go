@@ -193,15 +193,16 @@ func (s mcpSession) tools() []string {
 }
 
 var (
-	recordTypes = []string{"events", "assets", "indicators", "malware", "tasks", "notes", "evidences", "comments"}
+	recordTypes = []string{"events", "assets", "indicators", "malware", "tasks", "investigation", "notes", "evidences", "comments"}
 	sampleData  = map[string]map[string]any{
-		"events":     {"Time": "2026-01-02T03:04:05Z", "Type": "Other", "Event": "login"},
-		"assets":     {"Status": "Under investigation", "Type": "Other", "Name": "WKS-01"},
-		"indicators": {"Status": "Under investigation", "Type": "IP", "Value": "192.0.2.1", "TLP": "TLP:GREEN"},
-		"malware":    {"Status": "Suspicious", "Path": "evil.exe", "Hash": "abc123"},
-		"tasks":      {"Type": "Other", "Task": "isolate"},
-		"notes":      {"Title": "summary", "Category": "General"},
-		"evidences":  {"Type": "Other", "Name": "disk.raw"},
+		"events":        {"Time": "2026-01-02T03:04:05Z", "Type": "Other", "Event": "login"},
+		"assets":        {"Status": "Under investigation", "Type": "Other", "Name": "WKS-01"},
+		"indicators":    {"Status": "Under investigation", "Type": "IP", "Value": "192.0.2.1", "TLP": "TLP:GREEN"},
+		"malware":       {"Status": "Suspicious", "Path": "evil.exe", "Hash": "abc123"},
+		"tasks":         {"Type": "Other", "Task": "isolate"},
+		"investigation": {"Kind": "Question", "Title": "how did they get in?"},
+		"notes":         {"Title": "summary", "Category": "General"},
+		"evidences":     {"Type": "Other", "Name": "disk.raw"},
 	}
 )
 
@@ -391,7 +392,7 @@ func TestMCPCreateAndUpdateCase(t *testing.T) {
 
 	full := admin.ok("get_case", map[string]any{"case_id": cid})
 	assert.Equal(t, map[string]any{"events": 1.0, "assets": 1.0, "indicators": 1.0, "malware": 1.0,
-		"tasks": 1.0, "notes": 1.0, "evidences": 1.0}, full["Counts"])
+		"tasks": 1.0, "notes": 1.0, "evidences": 1.0, "investigation": 1.0}, full["Counts"])
 	for _, key := range []string{"Events", "Assets", "Evidences", "Indicators", "Malware", "Notes", "Tasks"} {
 		assert.NotContains(t, full, key)
 	}

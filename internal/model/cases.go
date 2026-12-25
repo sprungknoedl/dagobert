@@ -32,6 +32,9 @@ type Case struct {
 	Notes      []Note      // `gorm:"->"`
 	Tasks      []Task      // `gorm:"->"`
 
+	// Investigation is only filled for report templates.
+	Investigation []*ReportEntry `gorm:"-" json:"-" form:"-" expr:"-"`
+
 	Assignees []User `gorm:"many2many:case_assignees;" expr:"-"`
 }
 
@@ -77,15 +80,41 @@ func (store *Store) ListCasesWithAssignees() ([]Case, error) {
 
 // CloneCaseContents creates dst (which the caller has populated with a fresh ID,
 // the IsTemplate flag, a name, and the three case-level defaults) and copies the
-// source case's tasks and notes into it. Findings are never copied. Each cloned
-// row gets a fresh ID and the destination CaseID; tasks are reset to not-done
-// with a blank due date. It returns the saved destination case.
+// source case's investigation entries, tasks and notes into it. Findings are
+// never copied. Each cloned row gets a fresh ID and the destination CaseID;
+// entries are reopened and tasks reset to not-done with a blank due date. It
+// returns the saved destination case.
 func (store *Store) CloneCaseContents(srcID string, dst Case) (Case, error) {
 	// run every insert in one transaction so a failure half-way leaves no
 	// partially-populated case behind
 	err := store.Transaction(func(tx *Store) error {
 		if err := tx.SaveCase(dst); err != nil {
 			return err
+		}
+
+		entries, err := tx.ListInvestigation(srcID)
+		if err != nil {
+			return err
+		}
+		ids := map[string]string{}
+		// page order lists parents before their children
+		for _, e := range entries {
+			ids[e.ID] = fp.Random(10)
+			obj := InvestigationEntry{
+				ID:       ids[e.ID],
+				Number:   e.Number,
+				Kind:     e.Kind,
+				Title:    e.Title,
+				Priority: e.Priority,
+				Custom:   e.Custom,
+			}
+			if e.ParentID != nil {
+				parent := ids[*e.ParentID]
+				obj.ParentID = &parent
+			}
+			if err := tx.SaveInvestigationEntry(dst.ID, obj); err != nil {
+				return err
+			}
 		}
 
 		tasks, err := tx.ListTasks(srcID)

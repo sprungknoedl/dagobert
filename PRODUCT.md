@@ -75,6 +75,8 @@ one file to back up — while still supporting several people working on it at o
 - Structured records for assets, indicators, evidence and malware, with CSV import/export.
 - Lateral-movement graph over hosts, accounts and indicators.
 - Tasks with owners and due dates; notes and comments visible to the team.
+- Investigation page: questions, hypotheses and leads with their current answer, outcome, and
+  supporting and contradicting records.
 - Report generation from user-supplied `.docx` / `.ods` / `.odt` templates.
 - Evidence processing as background jobs: Hayabusa, Zircolite, Chainsaw, Plaso.
 - Timesketch integration (push timelines out, import events back).

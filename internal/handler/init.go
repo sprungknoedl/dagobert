@@ -339,6 +339,18 @@ func securedRoutes(h *Handler, a *auth.Auth) *http.ServeMux {
 	secured.HandleFunc("POST /cases/{cid}/tasks/{id}", h.TaskSave)
 	secured.HandleFunc("DELETE /cases/{cid}/tasks/{id}", h.TaskDelete)
 
+	// investigation
+	secured.HandleFunc("GET /cases/{cid}/investigation/", h.InvestigationList)
+	secured.HandleFunc("GET /cases/{cid}/investigation/export/csv", h.InvestigationExport)
+	secured.HandleFunc("GET /cases/{cid}/investigation/import/csv", h.InvestigationImport)
+	secured.HandleFunc("POST /cases/{cid}/investigation/import/csv", h.InvestigationImport)
+	// "add" beats the "{id}" wildcard, IDs are fp.Random
+	secured.HandleFunc("GET /cases/{cid}/investigation/add", h.InvestigationAddForm)
+	secured.HandleFunc("POST /cases/{cid}/investigation/add", h.InvestigationAdd)
+	secured.HandleFunc("GET /cases/{cid}/investigation/{id}", h.InvestigationEdit)
+	secured.HandleFunc("POST /cases/{cid}/investigation/{id}", h.InvestigationSave)
+	secured.HandleFunc("DELETE /cases/{cid}/investigation/{id}", h.InvestigationDelete)
+
 	// notes
 	secured.HandleFunc("GET /cases/{cid}/notes/", h.NoteList)
 	secured.HandleFunc("GET /cases/{cid}/notes/export/csv", h.NoteExport)

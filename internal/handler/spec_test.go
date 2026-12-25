@@ -70,7 +70,9 @@ func TestOpenAPISpecDrift(t *testing.T) {
 		"Malware":   model.Malware{},
 		"Note":      model.Note{},
 		"Task":      model.Task{},
-		"Comment":   model.Comment{},
+
+		"InvestigationEntry": model.InvestigationEntry{},
+		"Comment":            model.Comment{},
 	}
 	names := make([]string, 0, len(schemaModels))
 	for name := range schemaModels {

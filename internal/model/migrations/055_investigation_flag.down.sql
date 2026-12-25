@@ -1,0 +1,1 @@
+ALTER TABLE investigation ADD COLUMN flagged BOOLEAN NOT NULL DEFAULT 0;

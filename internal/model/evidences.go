@@ -75,7 +75,7 @@ func (store *Store) DeleteEvidence(cid string, id string, actor string) error {
 		if res.Error != nil || res.RowsAffected == 0 {
 			return res.Error
 		}
-		if err := tx.deleteObjectComments(cid, "evidences", id); err != nil {
+		if err := tx.deleteObjectRefs(cid, "evidences", id); err != nil {
 			return err
 		}
 		if err := tx.DeleteEnrichments("Evidence", id); err != nil {

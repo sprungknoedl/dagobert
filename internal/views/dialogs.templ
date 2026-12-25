@@ -237,7 +237,7 @@ templ ImportArchiveConfirm(m model.Manifest, token string) {
 					@fieldset("Contents") {
 						<table class="table">
 							<tbody>
-								for _, key := range []string{"assets", "events", "indicators", "malware", "evidences", "notes", "tasks", "comments"} {
+								for _, key := range []string{"assets", "events", "indicators", "malware", "evidences", "notes", "investigation", "tasks", "comments"} {
 									<tr>
 										<td class="capitalize">{ key }</td>
 										<td class="text-right tabular-nums">{ strconv.Itoa(m.Counts[key]) }</td>

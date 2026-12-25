@@ -39,7 +39,7 @@ templ EvidencesMany(env Env, rows []model.Evidence, comments map[string]int) {
 						<th data-sort="value-3" class="sort">Size</th>
 						<th data-sort="value-4" class="sort">Starts at</th>
 						<th data-sort="value-5" class="sort">Ends at</th>
-						<th style="width: 7rem"></th>
+						<th style="width: 9rem"></th>
 					</tr>
 				</thead>
 				<tbody class="values">
@@ -82,6 +82,7 @@ templ EvidencesMany(env Env, rows []model.Evidence, comments map[string]int) {
 												}
 											}
 										}
+										@investigationBtn(env, "evidences", row.ID)
 										@commentsBtn(env, "evidences", row.ID, comments)
 										@defaultActionBtns(env, env.Route+row.ID)
 									</div>

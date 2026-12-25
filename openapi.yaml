@@ -242,6 +242,37 @@ components:
         Custom: { $ref: '#/components/schemas/Custom' }
       required: [Task, Type]
 
+    InvestigationEntry:
+      type: object
+      description: A question, hypothesis or lead of a case.
+      properties:
+        ID: { type: string }
+        CaseID: { type: string }
+        Number:
+          type: integer
+          description: 'Read-only, unique in the case. With the first letter of Kind it forms the handle shown in the app, e.g. "Q-001".'
+        ParentID:
+          type: [string, "null"]
+          description: Parent entry of the same case. Nesting is one level deep.
+        Kind: { type: string }
+        Title: { type: string }
+        Priority: { type: string }
+        OwnerID:
+          type: [string, "null"]
+          description: Owner user ID; optional.
+        Owner: { $ref: '#/components/schemas/User' }
+        Answer: { type: string, description: 'Current best answer, markdown. Required with an Outcome.' }
+        Confidence: { type: string }
+        Outcome: { type: string, description: Empty while the entry is open. }
+        Custom: { $ref: '#/components/schemas/Custom' }
+        Supports:
+          type: array
+          items: { type: string }
+          description: 'Supporting records as "<type>/<id>", type being events, assets, indicators, malware or evidences. A record has at most one stance per entry.'
+        Contradicts: { type: array, items: { type: string }, description: Contradicting records, like Supports. }
+        Context: { type: array, items: { type: string }, description: Records giving context, like Supports. }
+      required: [Title, Kind]
+
     Comment:
       type: object
       properties:
@@ -686,6 +717,79 @@ paths:
     delete:
       summary: Delete a task
       operationId: deleteTask
+      parameters: [{ $ref: '#/components/parameters/cid' }, { $ref: '#/components/parameters/id' }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /cases/{cid}/investigation/:
+    get:
+      summary: List investigation entries
+      description: Each top-level entry is followed by its children.
+      operationId: listInvestigation
+      parameters: [{ $ref: '#/components/parameters/cid' }]
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/InvestigationEntry' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /cases/{cid}/investigation/add:
+    post:
+      summary: Link a record to an open or a new investigation entry
+      operationId: addToInvestigation
+      parameters: [{ $ref: '#/components/parameters/cid' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                Record: { type: string, description: 'The record as "<type>/<id>".' }
+                EntryID: { type: string, description: An open entry. Give either this or Title. }
+                Title: { type: string, description: Title of a new entry. }
+                Stance: { type: string, enum: [supports, contradicts, context], default: context }
+              required: [Record]
+      responses:
+        '201':
+          description: Linked
+          content: { application/json: { schema: { $ref: '#/components/schemas/InvestigationEntry' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /cases/{cid}/investigation/{id}:
+    get:
+      summary: Get an investigation entry
+      operationId: getInvestigationEntry
+      parameters: [{ $ref: '#/components/parameters/cid' }, { $ref: '#/components/parameters/id' }]
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/InvestigationEntry' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      summary: Create or update an investigation entry
+      operationId: saveInvestigationEntry
+      parameters: [{ $ref: '#/components/parameters/cid' }, { $ref: '#/components/parameters/id' }]
+      requestBody:
+        content: { application/json: { schema: { $ref: '#/components/schemas/InvestigationEntry' } } }
+      responses:
+        '201':
+          description: Created/updated
+          content: { application/json: { schema: { $ref: '#/components/schemas/InvestigationEntry' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      summary: Delete an investigation entry
+      description: Its children become top-level entries, its tasks lose the reference.
+      operationId: deleteInvestigationEntry
       parameters: [{ $ref: '#/components/parameters/cid' }, { $ref: '#/components/parameters/id' }]
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
