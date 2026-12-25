@@ -179,6 +179,9 @@ of these.
 - **The flagged row / flagged action.** `.bg-flagged` / `.btn-flagged` mark a record flagged for
   review, in the accent color. No daisyUI component covers "tint this row and give it a left bar,"
   and it's a real product feature, not decoration.
+- **The row hover.** `.row-hover` is daisyUI's class with a visible color: its default `base-200`
+  matches the page ground. Put it on every record row in a list table or `list`, not on empty states, group
+  headings or the ATT&CK matrices, where a row has no meaning.
 - **The sortable column header.** `.sort` is the click/hover affordance List.js binds to for
   client-side table sorting, plus the ▲/▼ indicator. Functional, not decorative.
 - **Unpoly's overlay boxes** (`up-drawer-box`, `up-modal-box`, `up-cover-box`, `up-popup`,

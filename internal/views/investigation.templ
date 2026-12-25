@@ -76,7 +76,7 @@ templ entrySection(env Env, name string, groups []entryGroup, expanded bool, com
 						if len(g.Children) > 0 {
 							<details class="list-col-wrap col-start-1 col-span-3 -mr-4" data-fold={ g.ID }>
 								<summary class="cursor-pointer text-muted">{ fp.If(len(g.Children) == 1, "1 sub-entry", fmt.Sprintf("%d sub-entries", len(g.Children))) }</summary>
-								<ul class="list">
+								<ul class="list pl-6">
 									for _, e := range g.Children {
 										@entryRow(env, e, comments)
 									}
@@ -92,7 +92,7 @@ templ entrySection(env Env, name string, groups []entryGroup, expanded bool, com
 
 templ entryRow(env Env, e model.InvestigationEntry, comments map[string]int) {
 	{{ search := strings.Join([]string{e.Handle(), e.Title, e.Kind, e.Answer, e.Priority, e.Confidence, e.Owner.Name, fp.If(e.Outcome == "", "Open", e.Outcome)}, " ") }}
-	<li class="list-row" data-entry data-search={ search }>
+	<li class="list-row row-hover" data-entry data-search={ search }>
 		<a class="list-col-grow" href={ env.Route + e.ID } up-method="GET" up-layer="new drawer" up-accept-location={ env.Route }>
 			<div class="font-semibold"><span class="font-mono font-normal text-muted">{ e.Handle() }</span> { e.Title }</div>
 			<p class="line-clamp-2 text-muted">

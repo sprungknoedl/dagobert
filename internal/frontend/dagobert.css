@@ -302,6 +302,22 @@ means "this needs you", not "this is bad".
     box-shadow: inset 2px 0 0 var(--color-accent);
 }
 
+/*
+THE ROW HOVER
+daisyUI's row-hover paints base-200, which is invisible on the base-200 page
+ground. A translucent ink tint shows on every surface in both themes; a
+flagged row deepens its own accent instead. Investigation entries nest, so only
+the innermost hovered row is tinted.
+*/
+
+.row-hover:hover:not(:has(.row-hover:hover)) {
+    background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+}
+
+.row-hover.bg-flagged:hover {
+    background-color: color-mix(in oklab, var(--color-accent) 18%, transparent) !important;
+}
+
 .btn-flagged {
     color: var(--color-accent) !important;
 }
